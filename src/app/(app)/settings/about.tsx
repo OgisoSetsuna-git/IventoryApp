@@ -15,7 +15,7 @@ export default function AboutScreen() {
         <PressableScale style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: theme.muted, alignItems: 'center', justifyContent: 'center' }} onPress={() => router.back()}>
           <X size={18} color="#0052CC" />
         </PressableScale>
-        <Text style={{ fontSize: 20, fontWeight: '700', color: theme.text, fontFamily: 'Outfit_700Bold' }}>关于</Text>
+        <Text style={{ fontSize: 20, fontWeight: '700', color: theme.text, fontFamily: 'Nunito_700Bold' }}>关于</Text>
       </View>
 
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingBottom: 40 }}>
@@ -23,13 +23,13 @@ export default function AboutScreen() {
         <View style={{ alignItems: 'center', paddingVertical: 48, gap: 16 }}>
           {/* App 图标 */}
           <View style={{ width: 96, height: 96, borderRadius: 24, backgroundColor: '#0052CC', alignItems: 'center', justifyContent: 'center', shadowColor: '#0052CC', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.28, shadowRadius: 20 }}>
-            <Text style={{ color: '#fff', fontSize: 40, fontWeight: '800', fontFamily: 'Outfit_800ExtraBold' }}>仓</Text>
+            <Text style={{ color: '#fff', fontSize: 40, fontWeight: '800', fontFamily: 'Nunito_800ExtraBold' }}>仓</Text>
           </View>
 
-          <Text style={{ fontSize: 26, fontWeight: '800', color: theme.text, fontFamily: 'Outfit_800ExtraBold' }}>仓管助手</Text>
+          <Text style={{ fontSize: 26, fontWeight: '800', color: theme.text, fontFamily: 'Nunito_800ExtraBold' }}>仓管助手</Text>
 
           <View style={{ backgroundColor: '#DEEBFF', borderRadius: 20, paddingHorizontal: 16, paddingVertical: 5 }}>
-            <Text style={{ fontSize: 13, color: '#0052CC', fontWeight: '600', fontFamily: 'Outfit_600SemiBold' }}>版本 v1.0.0</Text>
+            <Text style={{ fontSize: 13, color: '#0052CC', fontWeight: '600', fontFamily: 'Nunito_600SemiBold' }}>版本 v1.0.0</Text>
           </View>
 
           <Text style={{ fontSize: 14, color: theme.sub, textAlign: 'center', paddingHorizontal: 48, lineHeight: 22 }}>
@@ -50,7 +50,7 @@ export default function AboutScreen() {
               <View key={title} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
                 <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#0052CC', marginTop: 8 }} />
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 14, color: theme.text, fontFamily: 'Outfit_600SemiBold' }}>{title}</Text>
+                  <Text style={{ fontSize: 14, color: theme.text, fontFamily: 'Nunito_600SemiBold' }}>{title}</Text>
                   <Text style={{ fontSize: 12, color: theme.hint, marginTop: 1 }}>{desc}</Text>
                 </View>
               </View>

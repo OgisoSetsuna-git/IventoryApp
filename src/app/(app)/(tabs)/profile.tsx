@@ -156,7 +156,7 @@ export default function ProfileScreen() {
             </View>
           </Pressable>
 
-          <Text style={{ color: '#fff', fontSize: 22, fontWeight: '700', marginBottom: 8, fontFamily: 'Outfit_700Bold' }}>{displayName}</Text>
+          <Text style={{ color: '#fff', fontSize: 22, fontWeight: '700', marginBottom: 8, fontFamily: 'Nunito_700Bold' }}>{displayName}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 5 }}>
             <Shield size={13} color={isAdmin ? '#FFD666' : 'rgba(255,255,255,0.7)'} />
             <Text style={{ color: isAdmin ? '#FFD666' : 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '600' }}>{isAdmin ? '管理员' : '仓管员'}</Text>
@@ -207,7 +207,7 @@ export default function ProfileScreen() {
                   <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: item.color + '18', alignItems: 'center', justifyContent: 'center', marginRight: 14 }}>
                     <item.Icon size={18} color={item.color} />
                   </View>
-                  <Text style={{ flex: 1, fontSize: 16, color: theme.text, fontFamily: 'Outfit_600SemiBold' }}>{item.label}</Text>
+                  <Text style={{ flex: 1, fontSize: 16, color: theme.text, fontFamily: 'Nunito_600SemiBold' }}>{item.label}</Text>
                   <ChevronRight size={17} color={theme.hint} />
                 </PressableScale>
                 {i < visibleSettings.length - 1 && <View style={{ height: 0.5, backgroundColor: theme.divider, marginLeft: 66 }} />}

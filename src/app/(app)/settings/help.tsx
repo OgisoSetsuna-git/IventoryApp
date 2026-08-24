@@ -42,7 +42,7 @@ function FaqItem({ faq }: { faq: { q: string; a: string } }) {
       onPress={() => setOpen(!open)}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', padding: 16, gap: 10 }}>
-        <Text style={{ flex: 1, fontSize: 14, fontWeight: '600', color: theme.text, fontFamily: 'Outfit_600SemiBold' }}>{faq.q}</Text>
+        <Text style={{ flex: 1, fontSize: 14, fontWeight: '600', color: theme.text, fontFamily: 'Nunito_600SemiBold' }}>{faq.q}</Text>
         <ChevronDown size={16} color={theme.hint} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
       </View>
       {open && (
@@ -74,7 +74,7 @@ export default function HelpScreen() {
           <X size={18} color="#0052CC" />
         </PressableScale>
         <HelpCircle size={20} color="#FF8B00" />
-        <Text style={{ fontSize: 20, fontWeight: '700', color: theme.text, fontFamily: 'Outfit_700Bold' }}>帮助反馈</Text>
+        <Text style={{ fontSize: 20, fontWeight: '700', color: theme.text, fontFamily: 'Nunito_700Bold' }}>帮助反馈</Text>
       </View>
 
       <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 40 }}>
@@ -90,7 +90,7 @@ export default function HelpScreen() {
           <View style={{ backgroundColor: theme.card, borderRadius: 16, padding: 16 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 }}>
               <MessageSquare size={18} color="#0052CC" />
-              <Text style={{ fontSize: 15, fontWeight: '600', color: theme.text, fontFamily: 'Outfit_600SemiBold' }}>告诉我们您的想法</Text>
+              <Text style={{ fontSize: 15, fontWeight: '600', color: theme.text, fontFamily: 'Nunito_600SemiBold' }}>告诉我们您的想法</Text>
             </View>
             <TextInput
               style={{ backgroundColor: theme.muted, borderRadius: 12, padding: 14, fontSize: 14, color: theme.text, minHeight: 100, textAlignVertical: 'top' }}
@@ -105,7 +105,7 @@ export default function HelpScreen() {
               onPress={submitFeedback}
               disabled={!feedback.trim()}
             >
-              <Text style={{ color: feedback.trim() ? '#fff' : '#97A0AF', fontWeight: '700', fontSize: 15, fontFamily: 'Outfit_700Bold' }}>提交反馈</Text>
+              <Text style={{ color: feedback.trim() ? '#fff' : '#97A0AF', fontWeight: '700', fontSize: 15, fontFamily: 'Nunito_700Bold' }}>提交反馈</Text>
             </PressableScale>
           </View>
         </View>

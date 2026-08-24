@@ -237,7 +237,7 @@ export default function HomeScreen() {
               )}
             </View>
             <View>
-              <Text style={{ color: '#fff', fontSize: 24, fontWeight: '800', fontFamily: 'Outfit_800ExtraBold' }}>{getGreeting()}，{username}</Text>
+              <Text style={{ color: '#fff', fontSize: 24, fontWeight: '800', fontFamily: 'Nunito_800ExtraBold' }}>{getGreeting()}，{username}</Text>
               <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13, marginTop: 2 }}>实时掌控仓库库存动态</Text>
             </View>
           </View>
@@ -263,7 +263,7 @@ export default function HomeScreen() {
                       color: chip.color,
                       fontSize: 28,
                       fontWeight: '800',
-                      fontFamily: 'Outfit_800ExtraBold',
+                      fontFamily: 'Nunito_800ExtraBold',
                     }}
                   >
                     {chip.value}

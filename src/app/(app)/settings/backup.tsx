@@ -128,7 +128,7 @@ export default function BackupScreen() {
           <X size={18} color="#0052CC" />
         </PressableScale>
         <Database size={20} color={theme.green} />
-        <Text style={{ fontSize: 20, fontWeight: '700', color: theme.text, fontFamily: 'Outfit_700Bold' }}>数据备份</Text>
+        <Text style={{ fontSize: 20, fontWeight: '700', color: theme.text, fontFamily: 'Nunito_700Bold' }}>数据备份</Text>
       </View>
 
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingBottom: 40 }}>
@@ -138,7 +138,7 @@ export default function BackupScreen() {
           <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: lastBackup ? '#E3FCEF' : '#F0F2F5', alignItems: 'center', justifyContent: 'center' }}>
             {lastBackup ? <CheckCircle size={34} color={theme.green} /> : <Clock size={34} color={theme.hint} />}
           </View>
-          <Text style={{ fontSize: 17, fontWeight: '700', color: theme.text, fontFamily: 'Outfit_700Bold' }}>
+          <Text style={{ fontSize: 17, fontWeight: '700', color: theme.text, fontFamily: 'Nunito_700Bold' }}>
             {lastBackup ? '本次备份成功' : '尚未备份'}
           </Text>
           <Text style={{ fontSize: 13, color: theme.hint, textAlign: 'center', lineHeight: 20 }}>
@@ -154,7 +154,7 @@ export default function BackupScreen() {
             disabled={exporting}
           >
             {exporting ? <ActivityIndicator color="#fff" size="small" /> : <Download size={18} color="#fff" />}
-            <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16, fontFamily: 'Outfit_700Bold' }}>
+            <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16, fontFamily: 'Nunito_700Bold' }}>
               {exporting ? '导出中...' : '导出备份'}
             </Text>
           </PressableScale>
@@ -165,7 +165,7 @@ export default function BackupScreen() {
             disabled={importing}
           >
             {importing ? <ActivityIndicator color={theme.sub} size="small" /> : <Upload size={18} color={theme.sub} />}
-            <Text style={{ color: theme.sub, fontWeight: '700', fontSize: 16, fontFamily: 'Outfit_600SemiBold' }}>
+            <Text style={{ color: theme.sub, fontWeight: '700', fontSize: 16, fontFamily: 'Nunito_600SemiBold' }}>
               {importing ? '恢复中...' : '从备份恢复'}
             </Text>
           </PressableScale>
@@ -180,7 +180,7 @@ export default function BackupScreen() {
           <View style={{ margin: 16, backgroundColor: theme.card, borderRadius: 16, padding: 20, borderWidth: 1.5, borderColor: '#FF8B00' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
               <AlertTriangle size={20} color="#FF8B00" />
-              <Text style={{ fontSize: 16, fontWeight: '700', color: theme.text, fontFamily: 'Outfit_700Bold' }}>确认覆盖数据？</Text>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: theme.text, fontFamily: 'Nunito_700Bold' }}>确认覆盖数据？</Text>
             </View>
             <Text style={{ fontSize: 13, color: theme.sub, lineHeight: 22, marginBottom: 16 }}>
               即将导入：{pendingInfo.categories} 个分类、{pendingInfo.products} 个商品、{pendingInfo.logs} 条日志。{'\n'}
@@ -191,13 +191,13 @@ export default function BackupScreen() {
                 style={{ flex: 1, backgroundColor: theme.muted, paddingVertical: 12, borderRadius: 12, alignItems: 'center' }}
                 onPress={() => { setPendingJson(null); setPendingInfo(null); }}
               >
-                <Text style={{ color: theme.sub, fontWeight: '600', fontFamily: 'Outfit_600SemiBold' }}>取消</Text>
+                <Text style={{ color: theme.sub, fontWeight: '600', fontFamily: 'Nunito_600SemiBold' }}>取消</Text>
               </PressableScale>
               <PressableScale
                 style={{ flex: 1, backgroundColor: '#DE350B', paddingVertical: 12, borderRadius: 12, alignItems: 'center' }}
                 onPress={doRestore}
               >
-                <Text style={{ color: '#fff', fontWeight: '700', fontFamily: 'Outfit_700Bold' }}>确认覆盖</Text>
+                <Text style={{ color: '#fff', fontWeight: '700', fontFamily: 'Nunito_700Bold' }}>确认覆盖</Text>
               </PressableScale>
             </View>
           </View>

@@ -8,25 +8,25 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useFonts } from 'expo-font';
 import { useColorScheme } from 'nativewind';
 import {
-  Outfit_400Regular,
-  Outfit_500Medium,
-  Outfit_600SemiBold,
-  Outfit_700Bold,
-  Outfit_800ExtraBold,
-} from '@expo-google-fonts/outfit';
+  Nunito_400Regular,
+  Nunito_500Medium,
+  Nunito_600SemiBold,
+  Nunito_700Bold,
+  Nunito_800ExtraBold,
+} from '@expo-google-fonts/nunito';
 
 import { SessionProvider, useSession } from '@/ctx';
 import { ToastProvider } from '@/components/ui/toast';
 import { loadThemeChoice } from '@/lib/theme-storage';
 import "../global.css";
 
-// 全局圆润字体基底：数字/英文统一使用 Outfit，中文自动降级至系统圆润字体
+// 全局圆润字体基底：数字/英文统一使用 Nunito，中文自动降级至系统圆润字体
 // (iOS → 苹方 PingFang SC，Android → 系统 sans-serif)
 // 优先级最低，所有页面内显式 fontFamily/fontWeight 均会覆盖此设置
 const TextAny = Text as any;
 if (!TextAny.defaultProps) TextAny.defaultProps = {};
 TextAny.defaultProps.style = [
-  { fontFamily: 'Outfit_400Regular', letterSpacing: 0.2 },
+  { fontFamily: 'Nunito_400Regular', letterSpacing: 0.2 },
   TextAny.defaultProps?.style,
 ];
 
@@ -62,11 +62,11 @@ function RootLayoutNav() {
 
 const RootLayout: React.FC = () => {
   const [fontsLoaded] = useFonts({
-    Outfit_400Regular,
-    Outfit_500Medium,
-    Outfit_600SemiBold,
-    Outfit_700Bold,
-    Outfit_800ExtraBold,
+    Nunito_400Regular,
+    Nunito_500Medium,
+    Nunito_600SemiBold,
+    Nunito_700Bold,
+    Nunito_800ExtraBold,
   });
   const { setColorScheme } = useColorScheme();
 

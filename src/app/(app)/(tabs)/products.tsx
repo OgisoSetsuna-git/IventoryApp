@@ -68,15 +68,15 @@ function ProductRow({
           borderBottomColor: theme.divider,
         }}
       >
-        <Text style={{ fontSize: 12, color: theme.hint, fontFamily: 'Outfit_500Medium', width: 96 }} numberOfLines={1}>{item.code}</Text>
+        <Text style={{ fontSize: 12, color: theme.hint, fontFamily: 'Nunito_500Medium', width: 96 }} numberOfLines={1}>{item.code}</Text>
         <Text style={{ flex: 1, fontSize: 14, fontWeight: '600', color: theme.text, marginHorizontal: 8 }} numberOfLines={1}>{item.name}</Text>
         <View style={{ alignItems: 'flex-end', gap: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 3 }}>
-            <Text style={{ fontSize: 15, fontWeight: '800', color: stockColor, fontFamily: 'Outfit_800ExtraBold', fontVariant: ['tabular-nums'] }}>{item.stock}</Text>
+            <Text style={{ fontSize: 15, fontWeight: '800', color: stockColor, fontFamily: 'Nunito_800ExtraBold', fontVariant: ['tabular-nums'] }}>{item.stock}</Text>
             <Text style={{ fontSize: 10, color: theme.hint }}>{item.unit}</Text>
           </View>
           {item.unit_price != null && (
-            <Text style={{ fontSize: 10, color: theme.green, fontFamily: 'Outfit_600SemiBold', fontVariant: ['tabular-nums'] }}>
+            <Text style={{ fontSize: 10, color: theme.green, fontFamily: 'Nunito_600SemiBold', fontVariant: ['tabular-nums'] }}>
               ¥{item.unit_price % 1 === 0 ? item.unit_price : item.unit_price.toFixed(2)}
             </Text>
           )}
@@ -121,19 +121,19 @@ function ProductRow({
       </View>
       {/* 右侧：库存 + 单价 + 库存总值 */}
       <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
-        <Text style={{ fontSize: 18, fontWeight: '800', color: stockColor, fontFamily: 'Outfit_800ExtraBold', fontVariant: ['tabular-nums'] }}>{item.stock}</Text>
+        <Text style={{ fontSize: 18, fontWeight: '800', color: stockColor, fontFamily: 'Nunito_800ExtraBold', fontVariant: ['tabular-nums'] }}>{item.stock}</Text>
         <Text style={{ fontSize: 11, color: theme.hint }}>{item.unit}</Text>
         <Text style={{ fontSize: 10, color: theme.faint, marginTop: 2 }}>
-          预警值 <Text style={{ fontFamily: 'Outfit_700Bold', color: theme.sub }}>{item.warning_threshold}</Text>
+          预警值 <Text style={{ fontFamily: 'Nunito_700Bold', color: theme.sub }}>{item.warning_threshold}</Text>
         </Text>
         {item.unit_price != null && (
           <Text style={{ fontSize: 10, color: theme.green, marginTop: 3 }}>
-            ¥<Text style={{ fontFamily: 'Outfit_600SemiBold', fontVariant: ['tabular-nums'] }}>{item.unit_price % 1 === 0 ? item.unit_price : item.unit_price.toFixed(2)}</Text>/{item.unit}
+            ¥<Text style={{ fontFamily: 'Nunito_600SemiBold', fontVariant: ['tabular-nums'] }}>{item.unit_price % 1 === 0 ? item.unit_price : item.unit_price.toFixed(2)}</Text>/{item.unit}
           </Text>
         )}
         {item.unit_price != null && item.stock > 0 && (
           <Text style={{ fontSize: 10, color: theme.faint, marginTop: 1 }}>
-            总值 <Text style={{ fontFamily: 'Outfit_700Bold', fontVariant: ['tabular-nums'], color: '#0052CC' }}>¥{(item.unit_price * item.stock).toLocaleString('zh-CN', { maximumFractionDigits: 0 })}</Text>
+            总值 <Text style={{ fontFamily: 'Nunito_700Bold', fontVariant: ['tabular-nums'], color: '#0052CC' }}>¥{(item.unit_price * item.stock).toLocaleString('zh-CN', { maximumFractionDigits: 0 })}</Text>
           </Text>
         )}
       </View>
@@ -324,7 +324,7 @@ export default function ProductsScreen() {
                 >
                   {item.name}
                 </Text>
-                <Text style={{ fontSize: 10, fontFamily: 'Outfit_700Bold', color: isActive ? '#0052CC' : theme.hint, marginTop: 2 }}>{count}</Text>
+                <Text style={{ fontSize: 10, fontFamily: 'Nunito_700Bold', color: isActive ? '#0052CC' : theme.hint, marginTop: 2 }}>{count}</Text>
               </PressableScale>
             );
           })}

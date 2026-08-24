@@ -35,7 +35,7 @@ export default function NotificationsScreen() {
           <X size={18} color="#0052CC" />
         </PressableScale>
         <Bell size={20} color="#0052CC" />
-        <Text style={{ fontSize: 20, fontWeight: '700', color: theme.text, fontFamily: 'Outfit_700Bold' }}>消息通知</Text>
+        <Text style={{ fontSize: 20, fontWeight: '700', color: theme.text, fontFamily: 'Nunito_700Bold' }}>消息通知</Text>
       </View>
 
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingBottom: 40 }}>
@@ -46,7 +46,7 @@ export default function NotificationsScreen() {
               <View key={item.id}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: theme.card, paddingHorizontal: 16, paddingVertical: 14 }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 16, color: theme.text, fontFamily: 'Outfit_600SemiBold' }}>{item.label}</Text>
+                    <Text style={{ fontSize: 16, color: theme.text, fontFamily: 'Nunito_600SemiBold' }}>{item.label}</Text>
                     <Text style={{ fontSize: 12, color: theme.hint, marginTop: 2 }}>{item.desc}</Text>
                   </View>
                   <Switch

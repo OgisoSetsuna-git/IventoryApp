@@ -100,13 +100,13 @@ export default function ProductNewScreen() {
         <PressableScale style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: theme.muted, alignItems: 'center', justifyContent: 'center' }} onPress={() => router.back()}>
           <X size={18} color={theme.primary} />
         </PressableScale>
-        <Text style={{ fontSize: 20, fontWeight: '700', fontFamily: 'Outfit_700Bold', color: theme.text, flex: 1 }}>新增商品</Text>
+        <Text style={{ fontSize: 20, fontWeight: '700', fontFamily: 'Nunito_700Bold', color: theme.text, flex: 1 }}>新增商品</Text>
       </View>
 
       <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 120 }}>
         {/* 商品图片 */}
         <View style={{ marginHorizontal: 16, marginTop: 20 }}>
-          <Text style={{ fontSize: 12, fontWeight: '700', fontFamily: 'Outfit_700Bold', color: theme.hint, letterSpacing: 1, marginBottom: 12 }}>商品图片</Text>
+          <Text style={{ fontSize: 12, fontWeight: '700', fontFamily: 'Nunito_700Bold', color: theme.hint, letterSpacing: 1, marginBottom: 12 }}>商品图片</Text>
           <PressableScale
             onPress={handlePickImage}
             style={{ width: 100, height: 100, borderRadius: 16, overflow: 'hidden', borderWidth: 2, borderStyle: 'dashed', borderColor: theme.border, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.muted }}
@@ -116,49 +116,49 @@ export default function ProductNewScreen() {
             ) : (
               <View style={{ alignItems: 'center', gap: 6 }}>
                 <Camera size={28} color={theme.hint} />
-                <Text style={{ fontSize: 11, fontFamily: 'Outfit_400Regular', color: theme.hint }}>点击上传</Text>
+                <Text style={{ fontSize: 11, fontFamily: 'Nunito_400Regular', color: theme.hint }}>点击上传</Text>
               </View>
             )}
           </PressableScale>
           {imageUri ? (
             <Pressable onPress={() => setImageUri(null)} style={{ marginTop: 6 }}>
-              <Text style={{ fontSize: 12, fontFamily: 'Outfit_400Regular', color: '#DE350B' }}>移除图片</Text>
+              <Text style={{ fontSize: 12, fontFamily: 'Nunito_400Regular', color: '#DE350B' }}>移除图片</Text>
             </Pressable>
           ) : (
-            <Text style={{ fontSize: 11, fontFamily: 'Outfit_400Regular', color: theme.hint, marginTop: 6 }}>支持 JPG/PNG，建议正方形</Text>
+            <Text style={{ fontSize: 11, fontFamily: 'Nunito_400Regular', color: theme.hint, marginTop: 6 }}>支持 JPG/PNG，建议正方形</Text>
           )}
         </View>
 
         {/* 基本信息 */}
         <View style={{ marginHorizontal: 16, marginTop: 20 }}>
-          <Text style={{ fontSize: 12, fontWeight: '700', fontFamily: 'Outfit_700Bold', color: theme.hint, letterSpacing: 1, marginBottom: 12 }}>基本信息</Text>
+          <Text style={{ fontSize: 12, fontWeight: '700', fontFamily: 'Nunito_700Bold', color: theme.hint, letterSpacing: 1, marginBottom: 12 }}>基本信息</Text>
           <View style={{ backgroundColor: theme.card, borderRadius: 16, overflow: 'hidden', shadowColor: theme.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 8 }}>
             {/* 商品名称 */}
             <View style={{ paddingHorizontal: 16, paddingVertical: 14 }}>
-              <Text style={{ fontSize: 12, fontFamily: 'Outfit_600SemiBold', color: theme.hint, marginBottom: 6 }}>
+              <Text style={{ fontSize: 12, fontFamily: 'Nunito_600SemiBold', color: theme.hint, marginBottom: 6 }}>
                 商品名称 <Text style={{ color: '#DE350B' }}>*</Text>
               </Text>
-              <TextInput style={{ fontSize: 16, fontFamily: 'Outfit_400Regular', color: theme.text }} placeholder="例：A4复印纸" placeholderTextColor={theme.faint} value={form.name} onChangeText={set('name')} />
+              <TextInput style={{ fontSize: 16, fontFamily: 'Nunito_400Regular', color: theme.text }} placeholder="例：A4复印纸" placeholderTextColor={theme.faint} value={form.name} onChangeText={set('name')} />
             </View>
             {/* 商品编码 */}
             <View style={{ paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: 0.5, borderTopColor: theme.divider }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                <Text style={{ fontSize: 12, fontFamily: 'Outfit_600SemiBold', color: theme.hint }}>
+                <Text style={{ fontSize: 12, fontFamily: 'Nunito_600SemiBold', color: theme.hint }}>
                   商品编码 <Text style={{ color: '#DE350B' }}>*</Text>
                 </Text>
                 <PressableScale style={{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: theme.primaryBg, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 }} onPress={() => set('code')(genCode())}>
                   <Wand2 size={12} color={theme.primary} />
-                  <Text style={{ fontSize: 11, fontWeight: '600', fontFamily: 'Outfit_600SemiBold', color: theme.primary }}>自动生成</Text>
+                  <Text style={{ fontSize: 11, fontWeight: '600', fontFamily: 'Nunito_600SemiBold', color: theme.primary }}>自动生成</Text>
                 </PressableScale>
               </View>
-              <TextInput style={{ fontSize: 16, fontFamily: 'Outfit_400Regular', color: theme.text }} placeholder="例：SKU-AB123" placeholderTextColor={theme.faint} value={form.code} onChangeText={set('code')} autoCapitalize="characters" />
-              {!!codeError && <Text style={{ fontSize: 12, fontFamily: 'Outfit_400Regular', color: '#DE350B', marginTop: 4 }}>{codeError}</Text>}
+              <TextInput style={{ fontSize: 16, fontFamily: 'Nunito_400Regular', color: theme.text }} placeholder="例：SKU-AB123" placeholderTextColor={theme.faint} value={form.code} onChangeText={set('code')} autoCapitalize="characters" />
+              {!!codeError && <Text style={{ fontSize: 12, fontFamily: 'Nunito_400Regular', color: '#DE350B', marginTop: 4 }}>{codeError}</Text>}
             </View>
             {/* 所属分类 */}
             <PressableScale style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: 0.5, borderTopColor: theme.divider }} onPress={() => setShowCatPicker(true)}>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 12, fontFamily: 'Outfit_600SemiBold', color: theme.hint, marginBottom: 6 }}>所属分类</Text>
-                <Text style={{ fontSize: 16, fontFamily: 'Outfit_400Regular', color: selectedCat ? theme.text : theme.faint }}>{selectedCat?.name ?? '点击选择分类'}</Text>
+                <Text style={{ fontSize: 12, fontFamily: 'Nunito_600SemiBold', color: theme.hint, marginBottom: 6 }}>所属分类</Text>
+                <Text style={{ fontSize: 16, fontFamily: 'Nunito_400Regular', color: selectedCat ? theme.text : theme.faint }}>{selectedCat?.name ?? '点击选择分类'}</Text>
               </View>
               <ChevronRight size={16} color={theme.hint} />
             </PressableScale>
@@ -167,38 +167,38 @@ export default function ProductNewScreen() {
 
         {/* 库存设置 */}
         <View style={{ marginHorizontal: 16, marginTop: 20 }}>
-          <Text style={{ fontSize: 12, fontWeight: '700', fontFamily: 'Outfit_700Bold', color: theme.hint, letterSpacing: 1, marginBottom: 12 }}>库存设置</Text>
+          <Text style={{ fontSize: 12, fontWeight: '700', fontFamily: 'Nunito_700Bold', color: theme.hint, letterSpacing: 1, marginBottom: 12 }}>库存设置</Text>
           <View style={{ backgroundColor: theme.card, borderRadius: 16, overflow: 'hidden', shadowColor: theme.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 8 }}>
             <View style={{ paddingHorizontal: 16, paddingVertical: 14 }}>
-              <Text style={{ fontSize: 12, fontFamily: 'Outfit_600SemiBold', color: theme.hint, marginBottom: 6 }}>初始库存</Text>
-              <TextInput style={{ fontSize: 16, fontFamily: 'Outfit_800ExtraBold', color: theme.text }} placeholder="0" placeholderTextColor={theme.faint} value={form.stock} onChangeText={set('stock')} keyboardType="number-pad" />
-              <Text style={{ fontSize: 11, fontFamily: 'Outfit_400Regular', color: theme.hint, marginTop: 4 }}>创建后可直接设定，后续调整需通过出入库</Text>
+              <Text style={{ fontSize: 12, fontFamily: 'Nunito_600SemiBold', color: theme.hint, marginBottom: 6 }}>初始库存</Text>
+              <TextInput style={{ fontSize: 16, fontFamily: 'Nunito_800ExtraBold', color: theme.text }} placeholder="0" placeholderTextColor={theme.faint} value={form.stock} onChangeText={set('stock')} keyboardType="number-pad" />
+              <Text style={{ fontSize: 11, fontFamily: 'Nunito_400Regular', color: theme.hint, marginTop: 4 }}>创建后可直接设定，后续调整需通过出入库</Text>
             </View>
             <View style={{ paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: 0.5, borderTopColor: theme.divider }}>
-              <Text style={{ fontSize: 12, fontFamily: 'Outfit_600SemiBold', color: theme.hint, marginBottom: 6 }}>预警阈值</Text>
-              <TextInput style={{ fontSize: 16, fontFamily: 'Outfit_400Regular', color: theme.text }} placeholder="0（为 0 则不预警）" placeholderTextColor={theme.faint} value={form.warning_threshold} onChangeText={set('warning_threshold')} keyboardType="number-pad" />
-              <Text style={{ fontSize: 11, fontFamily: 'Outfit_400Regular', color: theme.hint, marginTop: 4 }}>库存低于该值时触发预警</Text>
+              <Text style={{ fontSize: 12, fontFamily: 'Nunito_600SemiBold', color: theme.hint, marginBottom: 6 }}>预警阈值</Text>
+              <TextInput style={{ fontSize: 16, fontFamily: 'Nunito_400Regular', color: theme.text }} placeholder="0（为 0 则不预警）" placeholderTextColor={theme.faint} value={form.warning_threshold} onChangeText={set('warning_threshold')} keyboardType="number-pad" />
+              <Text style={{ fontSize: 11, fontFamily: 'Nunito_400Regular', color: theme.hint, marginTop: 4 }}>库存低于该值时触发预警</Text>
             </View>
             <View style={{ paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: 0.5, borderTopColor: theme.divider }}>
-              <Text style={{ fontSize: 12, fontFamily: 'Outfit_600SemiBold', color: theme.hint, marginBottom: 6 }}>商品价格（元）</Text>
-              <TextInput style={{ fontSize: 16, fontFamily: 'Outfit_400Regular', color: theme.text }} placeholder="选填，例：9.90" placeholderTextColor={theme.faint} value={form.unit_price} onChangeText={set('unit_price')} keyboardType="decimal-pad" />
-              <Text style={{ fontSize: 11, fontFamily: 'Outfit_400Regular', color: theme.hint, marginTop: 4 }}>仅用于展示，不参与库存计算</Text>
+              <Text style={{ fontSize: 12, fontFamily: 'Nunito_600SemiBold', color: theme.hint, marginBottom: 6 }}>商品价格（元）</Text>
+              <TextInput style={{ fontSize: 16, fontFamily: 'Nunito_400Regular', color: theme.text }} placeholder="选填，例：9.90" placeholderTextColor={theme.faint} value={form.unit_price} onChangeText={set('unit_price')} keyboardType="decimal-pad" />
+              <Text style={{ fontSize: 11, fontFamily: 'Nunito_400Regular', color: theme.hint, marginTop: 4 }}>仅用于展示，不参与库存计算</Text>
             </View>
           </View>
         </View>
 
         {/* 计量单位 */}
         <View style={{ marginHorizontal: 16, marginTop: 20 }}>
-          <Text style={{ fontSize: 12, fontWeight: '700', fontFamily: 'Outfit_700Bold', color: theme.hint, letterSpacing: 1, marginBottom: 12 }}>计量单位</Text>
+          <Text style={{ fontSize: 12, fontWeight: '700', fontFamily: 'Nunito_700Bold', color: theme.hint, letterSpacing: 1, marginBottom: 12 }}>计量单位</Text>
           <View style={{ backgroundColor: theme.card, borderRadius: 16, overflow: 'hidden', paddingHorizontal: 16, paddingVertical: 14, shadowColor: theme.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 8 }}>
-            <TextInput style={{ fontSize: 16, fontFamily: 'Outfit_400Regular', color: theme.text }} placeholder="例：件、个、箱、kg、m²..." placeholderTextColor={theme.faint} value={form.unit} onChangeText={set('unit')} autoCapitalize="none" />
+            <TextInput style={{ fontSize: 16, fontFamily: 'Nunito_400Regular', color: theme.text }} placeholder="例：件、个、箱、kg、m²..." placeholderTextColor={theme.faint} value={form.unit} onChangeText={set('unit')} autoCapitalize="none" />
           </View>
-          <Text style={{ fontSize: 11, fontFamily: 'Outfit_400Regular', color: theme.hint, marginTop: 6, marginLeft: 4 }}>可输入任意单位</Text>
+          <Text style={{ fontSize: 11, fontFamily: 'Nunito_400Regular', color: theme.hint, marginTop: 6, marginLeft: 4 }}>可输入任意单位</Text>
         </View>
 
         {!!error && (
           <View style={{ marginHorizontal: 16, marginTop: 12, backgroundColor: '#FFEBE6', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, borderLeftWidth: 3, borderLeftColor: '#DE350B' }}>
-            <Text style={{ fontFamily: 'Outfit_400Regular', color: '#DE350B', fontSize: 13 }}>{error}</Text>
+            <Text style={{ fontFamily: 'Nunito_400Regular', color: '#DE350B', fontSize: 13 }}>{error}</Text>
           </View>
         )}
       </ScrollView>
@@ -212,7 +212,7 @@ export default function ProductNewScreen() {
         >
           {saving
             ? <ActivityIndicator size="small" color="#fff" />
-            : <Text style={{ color: '#fff', fontWeight: '700', fontFamily: 'Outfit_700Bold', fontSize: 16 }}>保存商品</Text>}
+            : <Text style={{ color: '#fff', fontWeight: '700', fontFamily: 'Nunito_700Bold', fontSize: 16 }}>保存商品</Text>}
         </PressableScale>
       </View>
 
@@ -230,7 +230,7 @@ export default function ProductNewScreen() {
               </View>
               {/* Title */}
               <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 16 }}>
-                <Text style={{ flex: 1, fontSize: 18, fontWeight: '700', fontFamily: 'Outfit_700Bold', color: theme.text }}>选择分类</Text>
+                <Text style={{ flex: 1, fontSize: 18, fontWeight: '700', fontFamily: 'Nunito_700Bold', color: theme.text }}>选择分类</Text>
                 <PressableScale style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: theme.muted, alignItems: 'center', justifyContent: 'center' }} onPress={() => setShowCatPicker(false)}>
                   <X size={16} color={theme.hint} />
                 </PressableScale>
@@ -244,7 +244,7 @@ export default function ProductNewScreen() {
                   <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: theme.muted, alignItems: 'center', justifyContent: 'center', marginRight: 14 }}>
                     <X size={16} color={theme.hint} />
                   </View>
-                  <Text style={{ flex: 1, fontSize: 15, fontFamily: 'Outfit_400Regular', color: theme.hint }}>不设置分类</Text>
+                  <Text style={{ flex: 1, fontSize: 15, fontFamily: 'Nunito_400Regular', color: theme.hint }}>不设置分类</Text>
                   {!selectedCat && <Check size={18} color={theme.primary} strokeWidth={2.5} />}
                 </PressableScale>
                 {categories.map((c, i) => {
@@ -259,7 +259,7 @@ export default function ProductNewScreen() {
                       <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: clr + '20', alignItems: 'center', justifyContent: 'center', marginRight: 14 }}>
                         <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: clr }} />
                       </View>
-                      <Text style={{ flex: 1, fontSize: 15, fontFamily: isSel ? 'Outfit_700Bold' : 'Outfit_600SemiBold', color: isSel ? theme.primary : theme.text }}>{c.name}</Text>
+                      <Text style={{ flex: 1, fontSize: 15, fontFamily: isSel ? 'Nunito_700Bold' : 'Nunito_600SemiBold', color: isSel ? theme.primary : theme.text }}>{c.name}</Text>
                       {isSel && <Check size={18} color={theme.primary} strokeWidth={2.5} />}
                     </PressableScale>
                   );

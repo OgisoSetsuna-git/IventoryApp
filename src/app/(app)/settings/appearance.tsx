@@ -45,7 +45,7 @@ export default function AppearanceScreen() {
           <X size={18} color="#0052CC" />
         </PressableScale>
         <Moon size={20} color="#6554C0" />
-        <Text style={{ fontSize: 20, fontWeight: '700', color: theme.text, fontFamily: 'Outfit_700Bold' }}>外观设置</Text>
+        <Text style={{ fontSize: 20, fontWeight: '700', color: theme.text, fontFamily: 'Nunito_700Bold' }}>外观设置</Text>
       </View>
 
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingBottom: 40 }}>
@@ -64,7 +64,7 @@ export default function AppearanceScreen() {
                       <t.Icon size={22} color={t.color} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 16, color: theme.text, fontFamily: 'Outfit_600SemiBold' }}>{t.label}</Text>
+                      <Text style={{ fontSize: 16, color: theme.text, fontFamily: 'Nunito_600SemiBold' }}>{t.label}</Text>
                       <Text style={{ fontSize: 12, color: theme.hint, marginTop: 2 }}>{t.desc}</Text>
                     </View>
                     {active && <Check size={18} color="#0052CC" />}

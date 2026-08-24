@@ -158,7 +158,7 @@ export default function OutboundScreen() {
         <PressableScale style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: theme.muted, alignItems: 'center', justifyContent: 'center' }} onPress={() => (step === 2 ? (setStep(1), setSelected(null)) : router.back())}>
           <X size={18} color="#0052CC" />
         </PressableScale>
-        <Text style={{ fontSize: 20, fontWeight: '700', fontFamily: 'Outfit_700Bold', color: theme.text, flex: 1 }}>出库操作</Text>
+        <Text style={{ fontSize: 20, fontWeight: '700', fontFamily: 'Nunito_700Bold', color: theme.text, flex: 1 }}>出库操作</Text>
         {step === 2 && (
           <PressableScale style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, backgroundColor: theme.muted }} onPress={() => { setStep(1); setSelected(null); }}>
             <Text style={{ fontSize: 13, color: theme.sub, fontWeight: '500' }}>重选商品</Text>
@@ -170,7 +170,7 @@ export default function OutboundScreen() {
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: theme.card, marginHorizontal: 16, marginTop: 12, borderRadius: 12, paddingHorizontal: 12, gap: 8 }}>
             <Search size={16} color={theme.hint} />
-            <TextInput style={{ flex: 1, paddingVertical: 11, fontSize: 14, fontFamily: 'Outfit_400Regular', color: theme.text }} placeholder="搜索商品名称或编码..." placeholderTextColor={theme.hint} value={search} onChangeText={setSearch} autoFocus returnKeyType="search" />
+            <TextInput style={{ flex: 1, paddingVertical: 11, fontSize: 14, fontFamily: 'Nunito_400Regular', color: theme.text }} placeholder="搜索商品名称或编码..." placeholderTextColor={theme.hint} value={search} onChangeText={setSearch} autoFocus returnKeyType="search" />
             {search.length > 0 ? (
               <Pressable onPress={() => setSearch('')} hitSlop={8}><X size={16} color={theme.hint} /></Pressable>
             ) : (
@@ -215,7 +215,7 @@ export default function OutboundScreen() {
                     {p.image_url ? <Image source={{ uri: p.image_url }} style={{ width: 44, height: 44 }} contentFit="cover" /> : <Package size={20} color="#93C5FD" />}
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ fontSize: 14, fontWeight: '600', fontFamily: 'Outfit_600SemiBold', color: theme.text }} numberOfLines={1}>{p.name}</Text>
+                    <Text style={{ fontSize: 14, fontWeight: '600', fontFamily: 'Nunito_600SemiBold', color: theme.text }} numberOfLines={1}>{p.name}</Text>
                     <Text style={{ fontSize: 11, color: theme.hint, marginTop: 2 }} numberOfLines={1}>{p.code}{p.category_name ? ` · ${p.category_name}` : ''}</Text>
                   </View>
                   <View style={{ alignItems: 'flex-end', marginRight: 8 }}>
@@ -225,7 +225,7 @@ export default function OutboundScreen() {
                       </View>
                     ) : (
                       <>
-                        <Text style={{ fontSize: 14, fontWeight: '800', color: theme.text, fontFamily: 'Outfit_800ExtraBold', fontVariant: ['tabular-nums'] }}>{p.stock}</Text>
+                        <Text style={{ fontSize: 14, fontWeight: '800', color: theme.text, fontFamily: 'Nunito_800ExtraBold', fontVariant: ['tabular-nums'] }}>{p.stock}</Text>
                         <Text style={{ fontSize: 10, color: theme.hint }}>{p.unit}</Text>
                       </>
                     )}
@@ -248,7 +248,7 @@ export default function OutboundScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 12, color: theme.hint }}>选中商品</Text>
-              <Text style={{ fontSize: 16, fontWeight: '700', fontFamily: 'Outfit_700Bold', color: theme.text, marginTop: 2 }} numberOfLines={1}>{selected?.name}</Text>
+              <Text style={{ fontSize: 16, fontWeight: '700', fontFamily: 'Nunito_700Bold', color: theme.text, marginTop: 2 }} numberOfLines={1}>{selected?.name}</Text>
               <Text style={{ fontSize: 12, color: theme.sub, marginTop: 2 }}>可用库存 <Text style={{ fontWeight: '700', color: theme.text, fontFamily: MONO }}>{selected?.stock}</Text> {selected?.unit}</Text>
             </View>
           </View>
@@ -293,7 +293,7 @@ export default function OutboundScreen() {
                 );
               })}
             </View>
-            <TextInput style={{ backgroundColor: theme.bg, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, fontFamily: 'Outfit_400Regular', color: theme.text }} placeholder="自定义备注（可选）" placeholderTextColor={theme.hint} value={note} onChangeText={setNote} multiline />
+            <TextInput style={{ backgroundColor: theme.bg, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, fontFamily: 'Nunito_400Regular', color: theme.text }} placeholder="自定义备注（可选）" placeholderTextColor={theme.hint} value={note} onChangeText={setNote} multiline />
           </View>
 
           {!!error && (
@@ -329,7 +329,7 @@ export default function OutboundScreen() {
         <View style={{ backgroundColor: theme.card, borderTopWidth: 0.5, borderTopColor: theme.divider, paddingHorizontal: 16, paddingTop: 12, paddingBottom: insets.bottom + 16, shadowColor: theme.shadow, shadowOffset: { width: 0, height: -2 }, shadowOpacity: 0.06, shadowRadius: 8 }}>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <PressableScale style={{ flex: 1, backgroundColor: theme.card, paddingVertical: 15, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#DE350B' }} onPress={handleContinue}>
-              <Text style={{ color: '#DE350B', fontWeight: '700', fontFamily: 'Outfit_700Bold', fontSize: 14 }}>继续添加</Text>
+              <Text style={{ color: '#DE350B', fontWeight: '700', fontFamily: 'Nunito_700Bold', fontSize: 14 }}>继续添加</Text>
             </PressableScale>
             <AlertDialog open={showConfirm} onOpenChange={setShowConfirm}>
               <PressableScale
@@ -337,7 +337,7 @@ export default function OutboundScreen() {
                 style={{ flex: 1.6, backgroundColor: overSell || maxQty <= 0 ? '#C4C9D4' : '#DE350B', paddingVertical: 15, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}
                 onPress={onPressConfirm}
               >
-                <Text style={{ color: '#fff', fontWeight: '700', fontFamily: 'Outfit_700Bold', fontSize: 15 }}>确认出库 {qty} {selected?.unit}</Text>
+                <Text style={{ color: '#fff', fontWeight: '700', fontFamily: 'Nunito_700Bold', fontSize: 15 }}>确认出库 {qty} {selected?.unit}</Text>
               </PressableScale>
               <AlertDialogContent>
                 <AlertDialogHeader>

@@ -95,7 +95,7 @@ export default function UsersScreen() {
           <X size={18} color={theme.primary} />
         </PressableScale>
         <Shield size={20} color="#6554C0" />
-        <Text style={{ fontSize: 20, fontWeight: '700', color: theme.text, fontFamily: 'Outfit_700Bold' }}>
+        <Text style={{ fontSize: 20, fontWeight: '700', color: theme.text, fontFamily: 'Nunito_700Bold' }}>
           用户管理
         </Text>
       </View>
@@ -150,7 +150,7 @@ export default function UsersScreen() {
                 {/* 名称 + 邮箱 */}
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={{ fontSize: 15, fontWeight: '600', color: theme.text, fontFamily: 'Outfit_600SemiBold' }} numberOfLines={1}>
+                    <Text style={{ fontSize: 15, fontWeight: '600', color: theme.text, fontFamily: 'Nunito_600SemiBold' }} numberOfLines={1}>
                       {name}
                     </Text>
                     {isSelf && (

@@ -164,19 +164,19 @@ export default function SignInScreen() {
             {/* 公司名 */}
             <Text style={{
               color: 'rgba(255,255,255,0.65)', fontSize: 14, letterSpacing: 3,
-              fontFamily: 'Outfit_600SemiBold', marginBottom: 4,
+              fontFamily: 'Nunito_600SemiBold', marginBottom: 4,
             }}>
               旭丽五交化
             </Text>
             <Text style={{
               color: '#fff', fontSize: 32, fontWeight: '800',
-              fontFamily: 'Outfit_800ExtraBold', letterSpacing: 1,
+              fontFamily: 'Nunito_800ExtraBold', letterSpacing: 1,
             }}>
               库存通
             </Text>
             <Text style={{
               color: 'rgba(255,255,255,0.5)', fontSize: 13,
-              fontFamily: 'Outfit_400Regular', marginTop: 6,
+              fontFamily: 'Nunito_400Regular', marginTop: 6,
             }}>
               智慧仓储 · 精准管理
             </Text>
@@ -211,7 +211,7 @@ export default function SignInScreen() {
                   onPress={() => { setMode(m); setError(''); setShowForgot(false); }}
                 >
                   <Text style={{
-                    fontFamily: 'Outfit_700Bold', fontSize: 15,
+                    fontFamily: 'Nunito_700Bold', fontSize: 15,
                     color: mode === m ? '#fff' : '#6B778C',
                   }}>
                     {m === 'login' ? '登录' : '注册'}
@@ -221,7 +221,7 @@ export default function SignInScreen() {
             </View>
 
             {/* 用户名 */}
-            <Text style={{ fontSize: 13, fontWeight: '600', color: '#344563', marginBottom: 8, fontFamily: 'Outfit_600SemiBold' }}>
+            <Text style={{ fontSize: 13, fontWeight: '600', color: '#344563', marginBottom: 8, fontFamily: 'Nunito_600SemiBold' }}>
               用户名
             </Text>
             <View style={{
@@ -231,7 +231,7 @@ export default function SignInScreen() {
               paddingHorizontal: 16, marginBottom: 18,
             }}>
               <TextInput
-                style={{ flex: 1, paddingVertical: 14, fontSize: 15, color: '#172B4D', fontFamily: 'Outfit_400Regular' }}
+                style={{ flex: 1, paddingVertical: 14, fontSize: 15, color: '#172B4D', fontFamily: 'Nunito_400Regular' }}
                 placeholder="仅限字母、数字、下划线"
                 placeholderTextColor="#A8B4C8"
                 value={username}
@@ -243,7 +243,7 @@ export default function SignInScreen() {
             </View>
 
             {/* 密码 */}
-            <Text style={{ fontSize: 13, fontWeight: '600', color: '#344563', marginBottom: 8, fontFamily: 'Outfit_600SemiBold' }}>
+            <Text style={{ fontSize: 13, fontWeight: '600', color: '#344563', marginBottom: 8, fontFamily: 'Nunito_600SemiBold' }}>
               密码
             </Text>
             <View style={{
@@ -253,7 +253,7 @@ export default function SignInScreen() {
               paddingHorizontal: 16, marginBottom: 16,
             }}>
               <TextInput
-                style={{ flex: 1, paddingVertical: 14, fontSize: 15, color: '#172B4D', fontFamily: 'Outfit_400Regular' }}
+                style={{ flex: 1, paddingVertical: 14, fontSize: 15, color: '#172B4D', fontFamily: 'Nunito_400Regular' }}
                 placeholder="请输入密码（至少 6 位）"
                 placeholderTextColor="#A8B4C8"
                 value={password}
@@ -284,14 +284,14 @@ export default function SignInScreen() {
                   }}>
                     {rememberMe && <Check size={13} color="#fff" strokeWidth={3} />}
                   </View>
-                  <Text style={{ fontSize: 13, color: '#6B778C', fontFamily: 'Outfit_400Regular' }}>记住密码</Text>
+                  <Text style={{ fontSize: 13, color: '#6B778C', fontFamily: 'Nunito_400Regular' }}>记住密码</Text>
                 </Pressable>
                 <Pressable
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
                   onPress={() => { setShowForgot(!showForgot); setError(''); }}
                 >
                   <HelpCircle size={14} color="#0052CC" />
-                  <Text style={{ fontSize: 13, color: '#0052CC', fontFamily: 'Outfit_600SemiBold' }}>忘记密码</Text>
+                  <Text style={{ fontSize: 13, color: '#0052CC', fontFamily: 'Nunito_600SemiBold' }}>忘记密码</Text>
                 </Pressable>
               </View>
             )}
@@ -302,7 +302,7 @@ export default function SignInScreen() {
                 backgroundColor: '#EEF4FF', borderRadius: 12, padding: 14,
                 marginBottom: 12, borderLeftWidth: 3, borderLeftColor: '#0052CC',
               }}>
-                <Text style={{ fontSize: 13, color: '#0052CC', lineHeight: 20, fontFamily: 'Outfit_400Regular' }}>
+                <Text style={{ fontSize: 13, color: '#0052CC', lineHeight: 20, fontFamily: 'Nunito_400Regular' }}>
                   请联系系统管理员重置您的密码。{'\n'}
                   管理员可在「用户管理」中更新账号信息。
                 </Text>
@@ -315,7 +315,7 @@ export default function SignInScreen() {
                 backgroundColor: '#FFF0EE', borderRadius: 10, padding: 12,
                 marginBottom: 12, borderLeftWidth: 3, borderLeftColor: '#DE350B',
               }}>
-                <Text style={{ fontSize: 13, color: '#DE350B', fontFamily: 'Outfit_400Regular' }}>{error}</Text>
+                <Text style={{ fontSize: 13, color: '#DE350B', fontFamily: 'Nunito_400Regular' }}>{error}</Text>
               </View>
             )}
 
@@ -337,7 +337,7 @@ export default function SignInScreen() {
               >
                 {loading
                   ? <ActivityIndicator color="#fff" size="small" />
-                  : <Text style={{ color: '#fff', fontFamily: 'Outfit_700Bold', fontSize: 17, letterSpacing: 0.5 }}>
+                  : <Text style={{ color: '#fff', fontFamily: 'Nunito_700Bold', fontSize: 17, letterSpacing: 0.5 }}>
                       {mode === 'login' ? '登  录' : '创建账号'}
                     </Text>}
               </LinearGradient>
@@ -346,7 +346,7 @@ export default function SignInScreen() {
             {/* 底部版权 */}
             <Text style={{
               textAlign: 'center', fontSize: 11, color: '#C4CFDE',
-              marginTop: 28, fontFamily: 'Outfit_400Regular',
+              marginTop: 28, fontFamily: 'Nunito_400Regular',
             }}>
               旭丽五交化 · 仅限授权人员使用
             </Text>

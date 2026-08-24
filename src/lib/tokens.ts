@@ -48,8 +48,8 @@ export const MONO = {
 
 // 圆润字体 Outfit（大数字、标题、品牌展示，v19 数字体系）
 export const NUNITO = {
-  regular: 'Outfit_400Regular',
-  semibold: 'Outfit_600SemiBold',
-  bold: 'Outfit_700Bold',
-  extrabold: 'Outfit_800ExtraBold',
+  regular: 'Nunito_400Regular',
+  semibold: 'Nunito_600SemiBold',
+  bold: 'Nunito_700Bold',
+  extrabold: 'Nunito_800ExtraBold',
 } as const;
