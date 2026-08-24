@@ -158,10 +158,10 @@ export default function InboundScreen() {
         <View style={{ flex: 1 }}>
           {/* 搜索框 + 扫码 + 清除按钮 */}
           <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: theme.card, marginHorizontal: 16, marginTop: 12, borderRadius: 12, paddingHorizontal: 12, gap: 8 }}>
-            <Search size={16} color="#97A0AF" />
+            <Search size={16} color={theme.hint} />
             <TextInput style={{ flex: 1, paddingVertical: 11, fontSize: 14, fontFamily: 'Outfit_400Regular', color: theme.text }} placeholder="搜索商品名称或编码..." placeholderTextColor={theme.hint} value={search} onChangeText={setSearch} autoFocus returnKeyType="search" />
             {search.length > 0 ? (
-              <Pressable onPress={() => setSearch('')} hitSlop={8}><X size={16} color="#97A0AF" /></Pressable>
+              <Pressable onPress={() => setSearch('')} hitSlop={8}><X size={16} color={theme.hint} /></Pressable>
             ) : (
               <PressableScale style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: '#DEEBFF', alignItems: 'center', justifyContent: 'center' }} onPress={openScanner}>
                 <ScanLine size={16} color="#0052CC" />
@@ -206,7 +206,7 @@ export default function InboundScreen() {
                   <Text style={{ fontSize: 14, fontWeight: '800', color: theme.text, fontFamily: 'Outfit_800ExtraBold', fontVariant: ['tabular-nums'] }}>{p.stock}</Text>
                   <Text style={{ fontSize: 10, color: theme.hint }}>{p.unit}</Text>
                 </View>
-                <ChevronRight size={16} color="#C4C9D4" />
+                <ChevronRight size={16} color={theme.hint} />
               </PressableScale>
             ))}
             {sorted.length === 0 && (

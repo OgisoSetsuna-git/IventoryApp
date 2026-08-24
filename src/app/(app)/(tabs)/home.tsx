@@ -483,7 +483,7 @@ export default function HomeScreen() {
             ))}
             {/* 关闭按钮 */}
             <PressableScale
-              style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: '#172B4D', alignItems: 'center', justifyContent: 'center', shadowColor: '#091E42', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 10 }}
+              style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: theme.navBg, alignItems: 'center', justifyContent: 'center', shadowColor: '#091E42', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 10 }}
               onPress={() => {
                 haptic('light');
                 setFabOpen(false);

@@ -76,7 +76,7 @@ function ProductRow({
             <Text style={{ fontSize: 10, color: theme.hint }}>{item.unit}</Text>
           </View>
           {item.unit_price != null && (
-            <Text style={{ fontSize: 10, color: '#00875A', fontFamily: 'Outfit_600SemiBold', fontVariant: ['tabular-nums'] }}>
+            <Text style={{ fontSize: 10, color: theme.green, fontFamily: 'Outfit_600SemiBold', fontVariant: ['tabular-nums'] }}>
               ¥{item.unit_price % 1 === 0 ? item.unit_price : item.unit_price.toFixed(2)}
             </Text>
           )}
@@ -127,7 +127,7 @@ function ProductRow({
           预警值 <Text style={{ fontFamily: 'Outfit_700Bold', color: theme.sub }}>{item.warning_threshold}</Text>
         </Text>
         {item.unit_price != null && (
-          <Text style={{ fontSize: 10, color: '#00875A', marginTop: 3 }}>
+          <Text style={{ fontSize: 10, color: theme.green, marginTop: 3 }}>
             ¥<Text style={{ fontFamily: 'Outfit_600SemiBold', fontVariant: ['tabular-nums'] }}>{item.unit_price % 1 === 0 ? item.unit_price : item.unit_price.toFixed(2)}</Text>/{item.unit}
           </Text>
         )}
@@ -289,7 +289,7 @@ export default function ProductsScreen() {
           />
           {search.length > 0 && (
             <Pressable onPress={() => setSearch('')} hitSlop={8}>
-              <X size={16} color="#97A0AF" />
+              <X size={16} color={theme.hint} />
             </Pressable>
           )}
         </View>
@@ -412,7 +412,7 @@ export default function ProductsScreen() {
             </Text>
             {[
               { label: '编辑商品', Icon: Pencil, color: '#0052CC', adminOnly: true, onPress: () => { const id = actionProduct.id; closeSheet(); router.push(`/(app)/product-edit?id=${id}` as any); } },
-              { label: '入库', Icon: ArrowDownCircle, color: '#00875A', adminOnly: false, onPress: () => { const id = actionProduct.id; closeSheet(); router.push(`/(app)/inbound?productId=${id}` as any); } },
+              { label: '入库', Icon: ArrowDownCircle, color: theme.green, adminOnly: false, onPress: () => { const id = actionProduct.id; closeSheet(); router.push(`/(app)/inbound?productId=${id}` as any); } },
               { label: '出库', Icon: ArrowUpCircle, color: '#FF8B00', adminOnly: false, onPress: () => { const id = actionProduct.id; closeSheet(); router.push(`/(app)/outbound?productId=${id}` as any); } },
               { label: '删除', Icon: Trash2, color: '#DE350B', adminOnly: true, onPress: handleDelete },
             ].filter((a) => !a.adminOnly || isAdmin).map(({ label, Icon, color, onPress }) => (

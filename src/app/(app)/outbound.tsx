@@ -169,10 +169,10 @@ export default function OutboundScreen() {
       {step === 1 ? (
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: theme.card, marginHorizontal: 16, marginTop: 12, borderRadius: 12, paddingHorizontal: 12, gap: 8 }}>
-            <Search size={16} color="#97A0AF" />
+            <Search size={16} color={theme.hint} />
             <TextInput style={{ flex: 1, paddingVertical: 11, fontSize: 14, fontFamily: 'Outfit_400Regular', color: theme.text }} placeholder="搜索商品名称或编码..." placeholderTextColor={theme.hint} value={search} onChangeText={setSearch} autoFocus returnKeyType="search" />
             {search.length > 0 ? (
-              <Pressable onPress={() => setSearch('')} hitSlop={8}><X size={16} color="#97A0AF" /></Pressable>
+              <Pressable onPress={() => setSearch('')} hitSlop={8}><X size={16} color={theme.hint} /></Pressable>
             ) : (
               <PressableScale style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: '#FFEBE6', alignItems: 'center', justifyContent: 'center' }} onPress={openScanner}>
                 <ScanLine size={16} color="#DE350B" />
@@ -230,7 +230,7 @@ export default function OutboundScreen() {
                       </>
                     )}
                   </View>
-                  {!zero && <ChevronRight size={16} color="#C4C9D4" />}
+                  {!zero && <ChevronRight size={16} color={theme.hint} />}
                 </PressableScale>
               );
             })}
@@ -266,7 +266,7 @@ export default function OutboundScreen() {
               ))}
               {maxQty > qty && (
                 <PressableScale style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 10, backgroundColor: '#F0F2F5' }} onPress={() => { haptic('light'); setQty(maxQty); }}>
-                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#6B778C' }}>全部出库</Text>
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: theme.sub }}>全部出库</Text>
                 </PressableScale>
               )}
             </View>

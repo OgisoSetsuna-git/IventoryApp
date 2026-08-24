@@ -18,21 +18,25 @@ export const LIGHT = {
   shadow:   '#091E42',
   primary:  '#0052CC',
   primaryBg:'#DEEBFF',
+  green:    '#00875A',  // 单价 / 正向状态
+  navBg:    '#172B4D',  // FAB / 深色导航背景
 };
 
 export const DARK = {
   bg:       '#0D1117',
   card:     '#161B22',
   muted:    '#21262D',
-  text:     '#E6EDF3',
-  sub:      '#8B949E',
-  hint:     '#6E7681',
-  faint:    '#3D444D',
+  text:     '#E6EDF3',   // 主文字：高对比白
+  sub:      '#B0BAC8',   // 次要文字：提升至 ~7:1 on dark card
+  hint:     '#8B949E',   // 辅助文字：~4.5:1
+  faint:    '#6E7681',   // 装饰性文字：~3.5:1（仅用于图标/分割线）
   border:   '#30363D',
   divider:  '#21262D',
   shadow:   '#000000',
   primary:  '#4493F8',
   primaryBg:'#1C2D4A',
+  green:    '#3DD68C',   // 暗色模式下更亮的绿色
+  navBg:    '#1C2D4A',   // FAB / 深色导航背景（暗色下偏蓝深色）
 };
 
 export type AppTheme = typeof LIGHT;

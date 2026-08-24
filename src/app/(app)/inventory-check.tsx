@@ -74,7 +74,7 @@ function InventoryItemRow({
           </View>
         )}
         {!done && (
-          <ChevronDown size={16} color="#97A0AF" style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }} />
+          <ChevronDown size={16} color={theme.hint} style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }} />
         )}
       </View>
 

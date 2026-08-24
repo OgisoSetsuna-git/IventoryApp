@@ -48,16 +48,16 @@ async function uploadAvatar(uri: string, path: string, mimeType: string) {
 const ADMIN_ACTIONS = [
   { id: 'categories', label: '分类管理', Icon: Tag, color: '#0052CC', route: '/(app)/categories' },
   { id: 'users', label: '用户管理', Icon: Users, color: '#6554C0', route: '/(app)/users' },
-  { id: 'batch', label: '批量导入商品', Icon: Package, color: '#00875A', route: '/(app)/batch-import' },
+  { id: 'batch', label: '批量导入商品', Icon: Package, color: '#059669', route: '/(app)/batch-import' },
   { id: 'deleted', label: '已删除商品', Icon: Trash2, color: '#FF8B00', route: '/(app)/deleted-products' },
 ] as const;
 
 const SETTINGS_ACTIONS = [
   { id: 'notify', label: '消息通知', Icon: Bell, color: '#0052CC', route: '/(app)/settings/notifications' },
   { id: 'theme', label: '外观设置', Icon: Moon, color: '#6554C0', route: '/(app)/settings/appearance' },
-  { id: 'backup', label: '数据备份', Icon: Database, color: '#00875A', route: '/(app)/settings/backup' },
+  { id: 'backup', label: '数据备份', Icon: Database, color: '#059669', route: '/(app)/settings/backup' },
   { id: 'help', label: '帮助反馈', Icon: HelpCircle, color: '#FF8B00', route: '/(app)/settings/help' },
-  { id: 'about', label: '关于', Icon: Info, color: '#97A0AF', route: '/(app)/settings/about' },
+  { id: 'about', label: '关于', Icon: Info, color: '#94A3B8', route: '/(app)/settings/about' },
 ] as const;
 
 export default function ProfileScreen() {
@@ -188,7 +188,7 @@ export default function ProfileScreen() {
                       <item.Icon size={18} color={item.color} />
                     </View>
                     <Text style={{ flex: 1, fontSize: 16, color: theme.text }}>{item.label}</Text>
-                    <ChevronRight size={17} color="#C4C9D4" />
+                    <ChevronRight size={17} color={theme.hint} />
                   </PressableScale>
                   {i < ADMIN_ACTIONS.length - 1 && <View style={{ height: 0.5, backgroundColor: theme.divider, marginLeft: 66 }} />}
                 </View>
@@ -208,7 +208,7 @@ export default function ProfileScreen() {
                     <item.Icon size={18} color={item.color} />
                   </View>
                   <Text style={{ flex: 1, fontSize: 16, color: theme.text, fontFamily: 'Outfit_600SemiBold' }}>{item.label}</Text>
-                  <ChevronRight size={17} color="#C4C9D4" />
+                  <ChevronRight size={17} color={theme.hint} />
                 </PressableScale>
                 {i < visibleSettings.length - 1 && <View style={{ height: 0.5, backgroundColor: theme.divider, marginLeft: 66 }} />}
               </View>
@@ -249,7 +249,7 @@ export default function ProfileScreen() {
             <View style={{ height: 0.5, backgroundColor: theme.divider, marginHorizontal: 20 }} />
             <PressableScale style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 15 }} onPress={pickFromCamera}>
               <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: '#E3FCEF', alignItems: 'center', justifyContent: 'center', marginRight: 14 }}>
-                <Camera size={22} color="#00875A" />
+                <Camera size={22} color={theme.green} />
               </View>
               <Text style={{ fontSize: 16, color: theme.text }}>拍照</Text>
             </PressableScale>

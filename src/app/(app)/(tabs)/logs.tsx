@@ -233,9 +233,9 @@ export default function LogsScreen() {
           <View style={{ backgroundColor: theme.card, borderRadius: 18, padding: 20 }} onStartShouldSetResponder={() => true}>
             <Text style={{ fontSize: 16, fontWeight: '700', color: theme.text, marginBottom: 14 }}>按操作人筛选</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: theme.muted, borderRadius: 12, paddingHorizontal: 12, gap: 8 }}>
-              <Search size={15} color="#97A0AF" />
+              <Search size={15} color={theme.hint} />
               <TextInput style={{ flex: 1, paddingVertical: 10, fontSize: 14, color: theme.text }} placeholder="输入操作人姓名..." placeholderTextColor={theme.hint} value={operatorQuery} onChangeText={setOperatorQuery} autoFocus />
-              {operatorQuery.length > 0 && <Pressable onPress={() => setOperatorQuery('')} hitSlop={8}><X size={15} color="#97A0AF" /></Pressable>}
+              {operatorQuery.length > 0 && <Pressable onPress={() => setOperatorQuery('')} hitSlop={8}><X size={15} color={theme.hint} /></Pressable>}
             </View>
             <PressableScale style={{ marginTop: 14, backgroundColor: '#0052CC', paddingVertical: 12, borderRadius: 12, alignItems: 'center' }} onPress={() => setShowOperatorFilter(false)}>
               <Text style={{ color: '#fff', fontWeight: '700' }}>确定</Text>
@@ -250,9 +250,9 @@ export default function LogsScreen() {
           <View style={{ backgroundColor: theme.card, borderRadius: 18, padding: 20 }} onStartShouldSetResponder={() => true}>
             <Text style={{ fontSize: 16, fontWeight: '700', color: theme.text, marginBottom: 14 }}>按商品筛选</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: theme.muted, borderRadius: 12, paddingHorizontal: 12, gap: 8 }}>
-              <Search size={15} color="#97A0AF" />
+              <Search size={15} color={theme.hint} />
               <TextInput style={{ flex: 1, paddingVertical: 10, fontSize: 14, color: theme.text }} placeholder="输入商品名称..." placeholderTextColor={theme.hint} value={productQuery} onChangeText={setProductQuery} autoFocus />
-              {productQuery.length > 0 && <Pressable onPress={() => setProductQuery('')} hitSlop={8}><X size={15} color="#97A0AF" /></Pressable>}
+              {productQuery.length > 0 && <Pressable onPress={() => setProductQuery('')} hitSlop={8}><X size={15} color={theme.hint} /></Pressable>}
             </View>
             <PressableScale style={{ marginTop: 14, backgroundColor: '#6554C0', paddingVertical: 12, borderRadius: 12, alignItems: 'center' }} onPress={() => setShowProductFilter(false)}>
               <Text style={{ color: '#fff', fontWeight: '700' }}>确定</Text>

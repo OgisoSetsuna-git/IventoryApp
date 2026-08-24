@@ -7,8 +7,11 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { X, Plus, Pencil, Trash2, Check } from 'lucide-react-native';
 import { getCategories, createCategory, updateCategory, deleteCategory } from '@/lib/database';
 import type { Category } from '@/types';
+import { useTheme } from '@/lib/use-theme';
 
 export default function CategoriesScreen() {
+  const theme = useTheme();
+
   const router = useRouter();
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -162,7 +165,7 @@ export default function CategoriesScreen() {
                         onPress={() => { setEditingId(item.id); setEditName(item.name); setError(''); }}
                         accessibilityLabel={`编辑${item.name}`}
                       >
-                        <Pencil size={14} color="#6B778C" />
+                        <Pencil size={14} color={theme.sub} />
                       </Pressable>
                       <Pressable
                         className="w-8 h-8 rounded-lg bg-red-50 items-center justify-center ml-1 active:opacity-70"

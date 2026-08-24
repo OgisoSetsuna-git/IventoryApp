@@ -127,7 +127,7 @@ export default function BackupScreen() {
         <PressableScale style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: theme.muted, alignItems: 'center', justifyContent: 'center' }} onPress={() => router.back()}>
           <X size={18} color="#0052CC" />
         </PressableScale>
-        <Database size={20} color="#00875A" />
+        <Database size={20} color={theme.green} />
         <Text style={{ fontSize: 20, fontWeight: '700', color: theme.text, fontFamily: 'Outfit_700Bold' }}>数据备份</Text>
       </View>
 
@@ -136,7 +136,7 @@ export default function BackupScreen() {
         {/* 状态卡片 */}
         <View style={{ marginHorizontal: 16, marginTop: 20, backgroundColor: theme.card, borderRadius: 18, padding: 24, alignItems: 'center', gap: 12 }}>
           <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: lastBackup ? '#E3FCEF' : '#F0F2F5', alignItems: 'center', justifyContent: 'center' }}>
-            {lastBackup ? <CheckCircle size={34} color="#00875A" /> : <Clock size={34} color="#97A0AF" />}
+            {lastBackup ? <CheckCircle size={34} color={theme.green} /> : <Clock size={34} color={theme.hint} />}
           </View>
           <Text style={{ fontSize: 17, fontWeight: '700', color: theme.text, fontFamily: 'Outfit_700Bold' }}>
             {lastBackup ? '本次备份成功' : '尚未备份'}
@@ -164,7 +164,7 @@ export default function BackupScreen() {
             onPress={handlePickFile}
             disabled={importing}
           >
-            {importing ? <ActivityIndicator color="#6B778C" size="small" /> : <Upload size={18} color="#6B778C" />}
+            {importing ? <ActivityIndicator color={theme.sub} size="small" /> : <Upload size={18} color={theme.sub} />}
             <Text style={{ color: theme.sub, fontWeight: '700', fontSize: 16, fontFamily: 'Outfit_600SemiBold' }}>
               {importing ? '恢复中...' : '从备份恢复'}
             </Text>

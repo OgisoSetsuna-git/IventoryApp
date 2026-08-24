@@ -4,6 +4,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { X, RotateCcw, Package, Trash2, CheckCircle } from 'lucide-react-native';
 import { getDeletedProducts, restoreProduct } from '@/lib/database';
 import type { Product } from '@/types';
+import { useTheme } from '@/lib/use-theme';
 
 function daysUntilPurge(deletedAt: string | null): number {
   if (!deletedAt) return 0;
@@ -14,6 +15,8 @@ function daysUntilPurge(deletedAt: string | null): number {
 }
 
 export default function DeletedProductsScreen() {
+  const theme = useTheme();
+
   const router = useRouter();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -61,7 +64,7 @@ export default function DeletedProductsScreen() {
             const days = daysUntilPurge(item.deleted_at);
             const urgent = days <= 3;
             const medium = days <= 7;
-            const badgeColor = urgent ? '#FF4D4F' : medium ? '#FA8C16' : '#6B778C';
+            const badgeColor = urgent ? '#FF4D4F' : medium ? '#FA8C16' : theme.hint;
             const badgeBg = urgent ? '#FFF1F0' : medium ? '#FFF7E6' : '#F5F5F5';
             return (
               <View className="mx-4 mb-3 bg-card rounded-2xl shadow-sm shadow-black/5 overflow-hidden">

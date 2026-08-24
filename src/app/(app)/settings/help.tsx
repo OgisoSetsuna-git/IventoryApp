@@ -43,7 +43,7 @@ function FaqItem({ faq }: { faq: { q: string; a: string } }) {
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', padding: 16, gap: 10 }}>
         <Text style={{ flex: 1, fontSize: 14, fontWeight: '600', color: theme.text, fontFamily: 'Outfit_600SemiBold' }}>{faq.q}</Text>
-        <ChevronDown size={16} color="#97A0AF" style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
+        <ChevronDown size={16} color={theme.hint} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
       </View>
       {open && (
         <View style={{ paddingHorizontal: 16, paddingBottom: 16, borderTopWidth: 0.5, borderTopColor: theme.divider }}>
