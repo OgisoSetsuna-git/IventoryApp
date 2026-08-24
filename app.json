@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "旭丽五交化库存通",
+    "slug": "xuli-inventory",
+    "scheme": "appduakrzait3b5",
+    "version": "1.0.21",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "buildNumber": "1",
+      "bundleIdentifier": "com.miaoda.appduakrzait3b5"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      },
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 1,
+      "package": "com.miaoda.appduakrzait3b5"
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-asset",
+      "expo-sqlite",
+      "expo-font",
+      "expo-system-ui",
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "允许库存通访问相机以拍摄商品图片",
+          "photosPermission": "允许库存通访问相册以选择头像或商品图片"
+        }
+      ],
+      "expo-image",
+      "expo-file-system",
+      "expo-sharing",
+      "expo-document-picker",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "允许库存通访问相机以扫描商品条码"
+        }
+      ]
+    ],
+    "router": {
+      "root": "src"
+    },
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

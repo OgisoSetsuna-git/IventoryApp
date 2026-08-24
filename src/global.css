@@ -1,0 +1,51 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* 灵动商务风 - Premium Business */
+    --background: 220 20% 96%;     /* #F0F2F5 微信灰底 */
+    --foreground: 215 28% 15%;     /* #1C2B3E 深蓝黑 */
+    --card: 0 0% 100%;             /* #FFFFFF 纯白卡片 */
+    --card-foreground: 215 28% 15%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 215 28% 15%;
+    --primary: 216 100% 54%;       /* #1677FF 活力蓝 */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 15% 93%;      /* #E9EBF0 */
+    --secondary-foreground: 215 28% 15%;
+    --muted: 220 15% 93%;          /* #E9EBF0 */
+    --muted-foreground: 220 9% 50%; /* #72778A */
+    --accent: 216 100% 96%;        /* #EBF5FF 淡蓝强调 */
+    --accent-foreground: 216 100% 40%;
+    --destructive: 0 84% 60%;      /* #FF4D4F 警示红 */
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 15% 89%;         /* #E2E5EA */
+    --input: 220 15% 89%;
+    --ring: 216 100% 54%;
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    --background: 222 20% 10%;     /* #151B26 */
+    --foreground: 210 18% 90%;     /* #E2E6EC */
+    --card: 222 18% 14%;           /* #1D2535 */
+    --card-foreground: 210 18% 90%;
+    --popover: 222 18% 14%;
+    --popover-foreground: 210 18% 90%;
+    --primary: 216 100% 62%;       /* #4E9AFF 亮蓝 */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 222 16% 27%;
+    --secondary-foreground: 210 18% 92%;
+    --muted: 222 16% 20%;
+    --muted-foreground: 215 10% 58%;
+    --accent: 222 16% 20%;
+    --accent-foreground: 210 18% 90%;
+    --destructive: 0 75% 58%;      /* #F06060 */
+    --destructive-foreground: 0 0% 100%;
+    --border: 222 16% 22%;
+    --input: 222 16% 22%;
+    --ring: 216 100% 62%;
+  }
+}
