@@ -4,7 +4,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
-  X, ClipboardPaste, AlertCircle, Check, FileText, Download, ChevronDown, ChevronUp, Pencil,
+  X, ClipboardPaste, AlertCircle, Check, FileText, Download, ChevronDown, Pencil,
 } from 'lucide-react-native';
 import * as ExpoClipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
@@ -14,6 +14,7 @@ import {
 } from '@/lib/database';
 import type { BatchImportRow, ImportField } from '@/lib/database';
 import { useToast } from '@/components/ui/toast';
+import { useTheme } from '@/lib/use-theme';
 
 const FIELD_LABELS: Record<ImportField, string> = {
   name: '商品名称',
@@ -21,12 +22,15 @@ const FIELD_LABELS: Record<ImportField, string> = {
   category: '分类',
   stock: '初始库存',
   threshold: '预警阈值',
+  unit: '单位',
+  unit_price: '单价',
 };
-const FIELD_KEYS: ImportField[] = ['name', 'code', 'category', 'stock', 'threshold'];
+const FIELD_KEYS: ImportField[] = ['name', 'code', 'category', 'stock', 'threshold', 'unit', 'unit_price'];
 
 export default function BatchImportScreen() {
   const router = useRouter();
   const toast = useToast();
+  const theme = useTheme();
   const [pasteText, setPasteText] = useState('');
   const [rows, setRows] = useState<BatchImportRow[]>([]);
   const [parsed, setParsed] = useState(false);
@@ -35,7 +39,7 @@ export default function BatchImportScreen() {
   // CSV 模式
   const [csv, setCsv] = useState<{ headers: string[]; rows: string[][]; mapping: Partial<Record<ImportField, number>>; fileName: string } | null>(null);
   const [editingRow, setEditingRow] = useState<number | null>(null);
-  const [editDraft, setEditDraft] = useState({ name: '', code: '', stock: '' });
+  const [editDraft, setEditDraft] = useState({ name: '', code: '', stock: '', unit: '', unit_price: '' });
 
   // ---- 下载 CSV 模板 ----
   const handleTemplate = async () => {
@@ -129,7 +133,13 @@ export default function BatchImportScreen() {
   const startEdit = (idx: number) => {
     const r = rows[idx];
     setEditingRow(idx);
-    setEditDraft({ name: r.name, code: r.code, stock: String(r.stock) });
+    setEditDraft({
+      name: r.name,
+      code: r.code,
+      stock: String(r.stock),
+      unit: r.unit ?? '',
+      unit_price: r.unit_price != null ? String(r.unit_price) : '',
+    });
   };
 
   const saveEdit = () => {
@@ -138,13 +148,22 @@ export default function BatchImportScreen() {
     const name = editDraft.name.trim();
     const code = editDraft.code.trim();
     const stock = parseInt(editDraft.stock.replace(/[^0-9]/g, ''), 10);
+    const unitPriceNum = parseFloat(editDraft.unit_price.replace(/[^0-9.]/g, ''));
     setRows((prev) => prev.map((r, i) => {
       if (i !== idx) return r;
-      const next = { ...r, name, code, stock: isNaN(stock) ? 0 : stock };
+      const next: BatchImportRow = {
+        ...r,
+        name,
+        code,
+        stock: isNaN(stock) ? 0 : stock,
+        unit: editDraft.unit.trim() || undefined,
+        unit_price: editDraft.unit_price.trim() ? (isNaN(unitPriceNum) ? null : unitPriceNum) : undefined,
+      };
       delete next.error;
       if (!next.name) next.error = '商品名称不能为空';
       else if (!next.code) next.error = '商品编码不能为空';
       else if (next.stock < 0) next.error = '库存数量不可为负数';
+      else if (next.unit_price != null && next.unit_price < 0) next.error = '单价不可为负数';
       return next;
     }));
     setEditingRow(null);
@@ -199,6 +218,8 @@ export default function BatchImportScreen() {
           category_name: catName,
           stock: row.stock,
           warning_threshold: row.warning_threshold,
+          unit: row.unit,
+          unit_price: row.unit_price ?? null,
         });
         success++;
       } catch (e: any) {
@@ -267,7 +288,7 @@ export default function BatchImportScreen() {
             <Text className="text-muted-foreground text-xs mt-1">含示例数据 CSV</Text>
           </Pressable>
           <Pressable className="flex-1 bg-card rounded-2xl p-4 items-center border border-dashed border-border active:opacity-70" onPress={handlePickFile}>
-            <FileText size={20} color="#00875A" />
+            <FileText size={20} color={theme.green} />
             <Text className="text-foreground text-sm font-bold mt-2">选择 CSV 文件</Text>
             <Text className="text-muted-foreground text-xs mt-1">自动识别列映射</Text>
           </Pressable>
@@ -277,7 +298,7 @@ export default function BatchImportScreen() {
         {csv && (
           <View className="bg-card rounded-2xl p-4 mb-4 shadow-sm shadow-black/5">
             <View className="flex-row items-center gap-2 mb-3">
-              <Check size={14} color={csv.mapping.name !== undefined && csv.mapping.code !== undefined ? '#00875A' : '#FF8B00'} />
+              <Check size={14} color={csv.mapping.name !== undefined && csv.mapping.code !== undefined ? theme.green : '#FF8B00'} />
               <Text className="text-xs font-bold text-foreground">
                 列映射{csv.mapping.name !== undefined && csv.mapping.code !== undefined ? '（自动识别成功）' : '（请确认字段对应关系）'}
               </Text>
@@ -309,33 +330,36 @@ export default function BatchImportScreen() {
           </View>
         )}
 
-        {/* 预校验报告 */}
         {parsed && rows.length > 0 && (
-          <View className={`rounded-2xl p-4 mb-4 flex-row items-center gap-3 ${errorCount > 0 ? 'bg-destructive/5 border border-destructive/30' : 'bg-green-50'}`}>
-            <AlertCircle size={18} color={errorCount > 0 ? '#DE350B' : '#00875A'} />
-            <View className="flex-1">
-              <Text className={`text-sm font-bold ${errorCount > 0 ? 'text-destructive' : 'text-green-700'}`}>
+          <View style={{
+            borderRadius: 16, padding: 16, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 12,
+            backgroundColor: errorCount > 0 ? 'rgba(222,53,11,0.06)' : theme.greenBg,
+            borderWidth: 1, borderColor: errorCount > 0 ? 'rgba(222,53,11,0.25)' : theme.green + '55',
+          }}>
+            <AlertCircle size={18} color={errorCount > 0 ? '#DE350B' : theme.green} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 13, fontWeight: '700', color: errorCount > 0 ? '#DE350B' : theme.green }}>
                 {errorCount > 0 ? `发现 ${errorCount} 行数据异常，请修正后再导入` : '全部数据校验通过'}
               </Text>
-              <Text className="text-muted-foreground text-xs mt-0.5">共 {rows.length} 行 · 可导入 {validCount} 行 · 异常 {errorCount} 行</Text>
+              <Text style={{ fontSize: 11, color: theme.hint, marginTop: 2 }}>共 {rows.length} 行 · 可导入 {validCount} 行 · 异常 {errorCount} 行</Text>
             </View>
           </View>
         )}
 
         {/* 格式说明（粘贴模式） */}
         {!csv && (
-          <View className="bg-blue-50 rounded-2xl p-4 mb-4 border-l-4 border-primary shadow-sm shadow-black/5">
-            <View className="flex-row items-center gap-2 mb-2">
-              <View className="w-6 h-6 rounded-full bg-blue-100 items-center justify-center">
-                <AlertCircle size={13} color="#1677FF" />
+          <View style={{ backgroundColor: theme.primaryBg, borderRadius: 16, padding: 16, marginBottom: 16, borderLeftWidth: 4, borderLeftColor: theme.primary }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+              <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: theme.primary + '22', alignItems: 'center', justifyContent: 'center' }}>
+                <AlertCircle size={13} color={theme.primary} />
               </View>
-              <Text className="text-xs font-bold text-primary uppercase tracking-wider">粘贴模式格式</Text>
+              <Text style={{ fontSize: 11, fontWeight: '700', color: theme.primary, letterSpacing: 0.8, textTransform: 'uppercase' }}>粘贴模式格式</Text>
             </View>
-            <Text className="text-blue-700 text-xs leading-5 mb-2">每行一件商品，列之间用 Tab 分隔：</Text>
-            <View className="bg-white rounded-xl px-3 py-2.5 mb-2">
-              <Text className="text-foreground text-xs font-semibold">名称 [Tab] 编码 [Tab] 分类 [Tab] 初始库存 [Tab] 预警阈值</Text>
+            <Text style={{ fontSize: 12, color: theme.sub, lineHeight: 20, marginBottom: 8 }}>每行一件商品，列之间用 Tab 分隔：</Text>
+            <View style={{ backgroundColor: theme.card, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 8 }}>
+              <Text style={{ fontSize: 11, fontWeight: '600', color: theme.text }}>名称 [Tab] 编码 [Tab] 分类 [Tab] 初始库存 [Tab] 预警阈值</Text>
             </View>
-            <Text className="text-blue-600 text-xs leading-5">示例：A4复印纸 [Tab] PAPER-001 [Tab] 办公用品 [Tab] 500 [Tab] 50</Text>
+            <Text style={{ fontSize: 11, color: theme.hint, lineHeight: 18 }}>示例：A4复印纸 [Tab] PAPER-001 [Tab] 办公用品 [Tab] 500 [Tab] 50</Text>
           </View>
         )}
 
@@ -352,7 +376,7 @@ export default function BatchImportScreen() {
             <TextInput
               className="px-4 pb-5 text-foreground text-sm min-h-[140px]"
               placeholder="在此粘贴 Tab 分隔的文本..."
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={theme.hint}
               value={pasteText}
               onChangeText={(v) => { setPasteText(v); setParsed(false); setRows([]); }}
               multiline
@@ -376,37 +400,56 @@ export default function BatchImportScreen() {
         {parsed && rows.length > 0 && (
           <View className="bg-card rounded-2xl overflow-hidden mb-4">
             <View className="px-4 py-3 bg-muted flex-row">
-              <Text className="text-xs font-bold text-muted-foreground flex-1">名称</Text>
-              <Text className="text-xs font-bold text-muted-foreground w-20">编码</Text>
-              <Text className="text-xs font-bold text-muted-foreground w-14 text-right">库存</Text>
-              <Text className="text-xs font-bold text-muted-foreground w-12 text-right">状态</Text>
+              <Text className="text-xs font-bold text-muted-foreground flex-1">名称 / 分类</Text>
+              <Text className="text-xs font-bold text-muted-foreground w-16 text-right">库存</Text>
+              <Text className="text-xs font-bold text-muted-foreground w-16 text-right">单价</Text>
+              <Text className="text-xs font-bold text-muted-foreground w-10 text-right">状态</Text>
             </View>
             {rows.map((row, idx) => (
-              <View key={idx} className={`flex-row px-4 py-3 items-center ${idx > 0 ? 'border-t border-border' : ''} ${row.error ? 'bg-destructive/5' : ''}`}>
+              <View key={idx} className={`px-4 py-3 ${idx > 0 ? 'border-t border-border' : ''} ${row.error ? 'bg-destructive/5' : ''}`}>
                 {editingRow === idx ? (
-                  <View className="flex-1 gap-2 py-1">
-                    <TextInput
-                      className="bg-muted rounded-lg px-3 py-2 text-sm text-foreground"
-                      placeholder="商品名称"
-                      placeholderTextColor="#9CA3AF"
-                      value={editDraft.name}
-                      onChangeText={(v) => setEditDraft((d) => ({ ...d, name: v }))}
-                    />
-                    <TextInput
-                      className="bg-muted rounded-lg px-3 py-2 text-sm text-foreground"
-                      placeholder="商品编码"
-                      placeholderTextColor="#9CA3AF"
-                      value={editDraft.code}
-                      onChangeText={(v) => setEditDraft((d) => ({ ...d, code: v }))}
-                    />
-                    <TextInput
-                      className="bg-muted rounded-lg px-3 py-2 text-sm text-foreground"
-                      placeholder="初始库存"
-                      placeholderTextColor="#9CA3AF"
-                      value={editDraft.stock}
-                      onChangeText={(v) => setEditDraft((d) => ({ ...d, stock: v }))}
-                      keyboardType="number-pad"
-                    />
+                  <View className="gap-2 py-1">
+                    <View className="flex-row gap-2">
+                      <TextInput
+                        className="flex-1 bg-muted rounded-lg px-3 py-2 text-sm text-foreground"
+                        placeholder="商品名称 *"
+                        placeholderTextColor={theme.hint}
+                        value={editDraft.name}
+                        onChangeText={(v) => setEditDraft((d) => ({ ...d, name: v }))}
+                      />
+                      <TextInput
+                        className="flex-1 bg-muted rounded-lg px-3 py-2 text-sm text-foreground"
+                        placeholder="商品编码 *"
+                        placeholderTextColor={theme.hint}
+                        value={editDraft.code}
+                        onChangeText={(v) => setEditDraft((d) => ({ ...d, code: v }))}
+                      />
+                    </View>
+                    <View className="flex-row gap-2">
+                      <TextInput
+                        className="flex-1 bg-muted rounded-lg px-3 py-2 text-sm text-foreground"
+                        placeholder="初始库存"
+                        placeholderTextColor={theme.hint}
+                        value={editDraft.stock}
+                        onChangeText={(v) => setEditDraft((d) => ({ ...d, stock: v }))}
+                        keyboardType="number-pad"
+                      />
+                      <TextInput
+                        className="flex-1 bg-muted rounded-lg px-3 py-2 text-sm text-foreground"
+                        placeholder="单位（件/箱…）"
+                        placeholderTextColor={theme.hint}
+                        value={editDraft.unit}
+                        onChangeText={(v) => setEditDraft((d) => ({ ...d, unit: v }))}
+                      />
+                      <TextInput
+                        className="flex-1 bg-muted rounded-lg px-3 py-2 text-sm text-foreground"
+                        placeholder="单价"
+                        placeholderTextColor={theme.hint}
+                        value={editDraft.unit_price}
+                        onChangeText={(v) => setEditDraft((d) => ({ ...d, unit_price: v }))}
+                        keyboardType="decimal-pad"
+                      />
+                    </View>
                     <View className="flex-row gap-2">
                       <Pressable className="flex-1 bg-primary rounded-lg py-2 items-center active:opacity-70" onPress={saveEdit}>
                         <Text className="text-white text-sm font-bold">保存</Text>
@@ -417,24 +460,28 @@ export default function BatchImportScreen() {
                     </View>
                   </View>
                 ) : (
-                  <>
-                    <View className="flex-1">
+                  <View className="flex-row items-center">
+                    <View className="flex-1 pr-1">
                       <Text className="text-sm font-medium text-foreground" numberOfLines={1}>{row.name || '—'}</Text>
                       {row.error
                         ? <Text className="text-xs text-destructive" numberOfLines={1}>{row.error}</Text>
-                        : row.category_name ? <Text className="text-xs text-muted-foreground" numberOfLines={1}>{row.category_name}</Text> : null}
+                        : <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+                            {[row.code, row.category_name, row.unit ? `单位:${row.unit}` : null].filter(Boolean).join(' · ')}
+                          </Text>}
                     </View>
-                    <Text className="text-xs text-muted-foreground w-20" numberOfLines={1}>{row.code || '—'}</Text>
-                    <Text className="text-xs text-foreground w-14 text-right" style={{ fontVariant: ['tabular-nums'] }}>{row.stock}</Text>
-                    <View className="w-12 flex-row justify-end items-center gap-1">
+                    <Text className="text-xs text-foreground w-16 text-right" style={{ fontVariant: ['tabular-nums'] }}>{row.stock}</Text>
+                    <Text className="text-xs w-16 text-right" style={{ fontVariant: ['tabular-nums'], color: row.unit_price != null ? theme.green : theme.faint }}>
+                      {row.unit_price != null ? `¥${row.unit_price}` : '—'}
+                    </Text>
+                    <View className="w-10 flex-row justify-end items-center gap-1">
                       <Pressable hitSlop={6} onPress={() => startEdit(idx)}>
                         <Pencil size={13} color="#1677FF" />
                       </Pressable>
                       {row.error
                         ? <AlertCircle size={14} color="#DE350B" />
-                        : <Check size={14} color="#00875A" />}
+                        : <Check size={14} color={theme.green} />}
                     </View>
-                  </>
+                  </View>
                 )}
               </View>
             ))}

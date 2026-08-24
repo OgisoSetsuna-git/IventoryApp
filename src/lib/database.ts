@@ -938,6 +938,8 @@ export interface BatchImportRow {
   category_name?: string;
   stock: number;
   warning_threshold: number;
+  unit?: string;
+  unit_price?: number | null;
   error?: string;
 }
 
@@ -1236,7 +1238,7 @@ export async function clearDonePurchases(): Promise<void> {
 // ---- 批量导入增强（v19）：CSV 解析 + 智能列映射 + 预校验 ----
 
 /** CSV 支持的标准字段 */
-export const IMPORT_FIELDS = ['name', 'code', 'category', 'stock', 'threshold'] as const;
+export const IMPORT_FIELDS = ['name', 'code', 'category', 'stock', 'threshold', 'unit', 'unit_price'] as const;
 export type ImportField = (typeof IMPORT_FIELDS)[number];
 
 export const FIELD_LABELS: Record<ImportField, string> = {
@@ -1245,6 +1247,8 @@ export const FIELD_LABELS: Record<ImportField, string> = {
   category: '分类',
   stock: '初始库存',
   threshold: '预警阈值',
+  unit: '单位',
+  unit_price: '单价',
 };
 
 /** 表头别名 → 标准字段（智能映射词典，覆盖常见中文表头） */
@@ -1254,6 +1258,8 @@ const HEADER_ALIASES: Record<string, ImportField> = {
   '分类': 'category', '商品分类': 'category', '类别': 'category', 'category': 'category', 'category_name': 'category',
   '库存': 'stock', '初始库存': 'stock', '数量': 'stock', 'stock': 'stock', '当前库存': 'stock', '期初库存': 'stock', '现库存': 'stock',
   '阈值': 'threshold', '预警阈值': 'threshold', '预警值': 'threshold', '安全库存': 'threshold', 'threshold': 'threshold', '预警线': 'threshold',
+  '单位': 'unit', 'unit': 'unit', '计量单位': 'unit', '规格单位': 'unit',
+  '单价': 'unit_price', 'unit_price': 'unit_price', '价格': 'unit_price', '售价': 'unit_price', '进价': 'unit_price', '成本价': 'unit_price', 'price': 'unit_price',
 };
 
 export interface ParsedCsv {
@@ -1293,32 +1299,38 @@ export function mapRowsToImport(rows: string[][], mapping: Partial<Record<Import
     const code = get('code');
     const stockRaw = get('stock');
     const thresholdRaw = get('threshold');
+    const unitPriceRaw = get('unit_price');
     const stock = parseInt(stockRaw.replace(/[^0-9-]/g, ''), 10);
     const threshold = parseInt(thresholdRaw.replace(/[^0-9-]/g, ''), 10);
+    const unitPriceNum = parseFloat(unitPriceRaw.replace(/[^0-9.-]/g, ''));
     const row: BatchImportRow = {
       name,
       code,
       category_name: get('category') || undefined,
       stock: isNaN(stock) ? 0 : stock,
       warning_threshold: isNaN(threshold) ? 0 : threshold,
+      unit: get('unit') || undefined,
+      unit_price: unitPriceRaw ? (isNaN(unitPriceNum) ? null : unitPriceNum) : undefined,
     };
     if (!name) row.error = '商品名称不能为空';
     else if (!code) row.error = '商品编码不能为空';
     else if (stockRaw && isNaN(stock)) row.error = `库存「${stockRaw}」不是有效数字`;
     else if (thresholdRaw && isNaN(threshold)) row.error = `阈值「${thresholdRaw}」不是有效数字`;
+    else if (unitPriceRaw && isNaN(unitPriceNum)) row.error = `单价「${unitPriceRaw}」不是有效数字`;
     else if (row.stock < 0) row.error = '库存数量不可为负数';
     else if (row.warning_threshold < 0) row.error = '预警阈值不可为负数';
+    else if ((row.unit_price ?? 0) < 0) row.error = '单价不可为负数';
     return row;
   });
 }
 
 /** 生成 CSV 模板内容（含示例数据） */
 export function buildImportTemplate(): string {
-  const header = '商品名称,商品编码,分类,初始库存,预警阈值';
+  const header = '商品名称,商品编码,分类,初始库存,预警阈值,单位,单价';
   const examples = [
-    'A4复印纸,PAPER-A4-001,办公用品,500,50',
-    '中性笔(黑色),PEN-BLACK-001,办公用品,100,20',
-    '消毒湿巾,WIPE-001,清洁用品,80,20',
+    'A4复印纸,PAPER-A4-001,办公用品,500,50,箱,89.00',
+    '中性笔(黑色),PEN-BLACK-001,办公用品,100,20,盒,12.50',
+    '消毒湿巾,WIPE-001,清洁用品,80,20,包,15.80',
   ];
   return [header, ...examples].join('\n');
 }

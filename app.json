@@ -3,7 +3,7 @@
     "name": "旭丽五交化库存通",
     "slug": "xuli-inventory",
     "scheme": "appduakrzait3b5",
-    "version": "1.0.23",
+    "version": "1.0.24",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",

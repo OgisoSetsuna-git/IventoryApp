@@ -19,6 +19,7 @@ export const LIGHT = {
   primary:  '#0052CC',
   primaryBg:'#DEEBFF',
   green:    '#00875A',  // 单价 / 正向状态
+  greenBg:  '#E8F5EE',  // 成功横幅背景（浅绿）
   navBg:    '#172B4D',  // FAB / 深色导航背景
 };
 
@@ -36,6 +37,7 @@ export const DARK = {
   primary:  '#4493F8',
   primaryBg:'#1C2D4A',
   green:    '#3DD68C',   // 暗色模式下更亮的绿色
+  greenBg:  '#0F2A1E',   // 成功横幅背景（暗色深绿）
   navBg:    '#1C2D4A',   // FAB / 深色导航背景（暗色下偏蓝深色）
 };
 
