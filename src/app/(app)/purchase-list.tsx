@@ -22,7 +22,7 @@ import { useToast } from '@/components/ui/toast';
 import { haptic } from '@/lib/haptics';
 import { useTheme } from '@/lib/use-theme';
 
-const MONO = process.env.EXPO_OS === 'ios' ? 'Menlo' : 'monospace';
+const MONO = 'Nunito_700Bold';
 
 function formatTime(s: string): string {
   const d = new Date(s.replace(' ', 'T'));

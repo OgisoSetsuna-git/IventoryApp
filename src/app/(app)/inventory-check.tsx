@@ -23,7 +23,7 @@ import {
 import { useTheme } from '@/lib/use-theme';
 
 const REASONS = ['正常损耗', '遗失', '录入错误', '其他'];
-const MONO = process.env.EXPO_OS === 'ios' ? 'Menlo' : 'monospace';
+const MONO = 'Nunito_700Bold';
 
 function InventoryItemRow({
   item,

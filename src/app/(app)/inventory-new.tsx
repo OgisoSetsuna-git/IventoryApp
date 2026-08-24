@@ -158,7 +158,7 @@ export default function InventoryNewScreen() {
                             {active && <Check size={14} color="#fff" />}
                           </View>
                           <Text style={{ flex: 1, fontSize: 14, fontWeight: '500', color: active ? theme.primary : theme.text }}>{c.name}</Text>
-                          <Text style={{ fontSize: 12, color: theme.hint, fontFamily: process.env.EXPO_OS === 'ios' ? 'Menlo' : 'monospace' }}>{catCounts[c.id] ?? 0} 件</Text>
+                          <Text style={{ fontSize: 12, color: theme.hint, fontFamily: 'Nunito_700Bold' }}>{catCounts[c.id] ?? 0} 件</Text>
                         </PressableScale>
                       );
                     })}

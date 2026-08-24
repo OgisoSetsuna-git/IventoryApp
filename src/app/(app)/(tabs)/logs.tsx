@@ -31,7 +31,7 @@ const DATE_RANGES = [
 ] as const;
 
 const LOG_TYPES: LogType[] = ['inbound', 'outbound', 'inventory', 'product_change'];
-const MONO = process.env.EXPO_OS === 'ios' ? 'Menlo' : 'monospace';
+const MONO = 'Nunito_700Bold';
 
 function parseDateStr(s: string): Date {
   if (/Z$|[+-]\d{2}:\d{2}$/.test(s)) return new Date(s);

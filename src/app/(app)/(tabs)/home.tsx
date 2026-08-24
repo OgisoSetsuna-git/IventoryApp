@@ -90,7 +90,7 @@ function relativeTime(s: string): string {
   return `${Math.floor(h / 24)}天前`;
 }
 
-const MONO = process.env.EXPO_OS === 'ios' ? 'Menlo' : 'monospace';
+const MONO = 'Nunito_700Bold';
 
 // 近 7 天出入库趋势聚合
 function buildTrend(logs: StockLog[]): { date: string; inbound: number; outbound: number }[] {
@@ -441,7 +441,7 @@ export default function HomeScreen() {
                           fontSize: 20,
                           fontWeight: '800',
                           color: log.quantity_change > 0 ? '#00875A' : '#DE350B',
-                          fontFamily: process.env.EXPO_OS === 'ios' ? 'Menlo' : 'monospace',
+                          fontFamily: 'Nunito_700Bold',
                           fontVariant: ['tabular-nums'],
                         }}
                       >

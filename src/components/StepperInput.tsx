@@ -13,7 +13,7 @@ interface StepperInputProps {
   quickSteps?: number[];
 }
 
-const MONO = process.env.EXPO_OS === 'ios' ? 'Menlo' : 'monospace';
+const MONO = 'Nunito_700Bold';
 
 export default function StepperInput({
   value,

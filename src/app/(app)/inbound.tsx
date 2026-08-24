@@ -24,7 +24,7 @@ import {
 } from '@/components/ui/alert-dialog';
 
 const NOTE_TEMPLATES = ['采购入库', '退货入库', '盘盈调整', '其他'];
-const MONO = process.env.EXPO_OS === 'ios' ? 'Menlo' : 'monospace';
+const MONO = 'Nunito_700Bold';
 
 export default function InboundScreen() {
   const router = useRouter();

@@ -29,7 +29,7 @@ const STATUS_COLOR: Record<string, string> = { normal: '#00875A', warning: '#FF8
 const STATUS_BG: Record<string, string> = { normal: '#E3FCEF', warning: '#FFF0B3', zero: '#FFEBE6' };
 const STATUS_LABEL_MAP: Record<string, string> = { normal: '正常', warning: '预警', zero: '缺货' };
 
-const MONO = process.env.EXPO_OS === 'ios' ? 'Menlo' : 'monospace';
+const MONO = 'Nunito_700Bold';
 
 function ProductRow({
   item,

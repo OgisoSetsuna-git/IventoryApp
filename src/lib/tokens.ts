@@ -40,13 +40,13 @@ export const SPACING = {
   xxxl: 32,
 } as const;
 
-// 等宽数字字体样式（库存数字、编码等）
+// 圆润数字字体样式（库存数字、编码等）—— 统一使用 Nunito，保留 tabular-nums 等宽对齐
 export const MONO = {
-  fontFamily: process.env.EXPO_OS === 'ios' ? 'Menlo' : 'monospace',
+  fontFamily: 'Nunito_700Bold',
   fontVariant: ['tabular-nums'] as const,
 } as const;
 
-// 圆润字体 Outfit（大数字、标题、品牌展示，v19 数字体系）
+// 圆润字体 Nunito（大数字、标题、品牌展示）
 export const NUNITO = {
   regular: 'Nunito_400Regular',
   semibold: 'Nunito_600SemiBold',
