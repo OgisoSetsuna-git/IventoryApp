@@ -1,7 +1,8 @@
 /**
  * 登录 / 注册页
  * 旭丽五交化库存通 — 高大上企业风格
- * - 记住密码（SecureStore / localStorage）
+ * - 记住用户名（原生端密码一并存入 SecureStore 系统加密存储；
+ *   Web 端仅记住用户名，密码不落盘，防明文泄露）
  * - 忘记密码（联系管理员提示）
  * - 无用户协议勾选
  */
@@ -28,9 +29,10 @@ type SavedCreds = { username: string; password: string } | null;
 
 async function loadSaved(): Promise<SavedCreds> {
   if (process.env.EXPO_OS === 'web') {
+    // Web 端历史版本曾把明文密码写入 localStorage，这里读取时顺带清除
+    localStorage.removeItem(SAVED_PASS_KEY);
     const u = localStorage.getItem(SAVED_USER_KEY);
-    const p = localStorage.getItem(SAVED_PASS_KEY);
-    return u && p ? { username: u, password: p } : null;
+    return u ? { username: u, password: '' } : null;
   }
   const [u, p] = await Promise.all([
     SecureStore.getItemAsync(SAVED_USER_KEY),
@@ -40,9 +42,11 @@ async function loadSaved(): Promise<SavedCreds> {
 }
 async function saveSaved(username: string, password: string) {
   if (process.env.EXPO_OS === 'web') {
+    // Web 端只记住用户名，密码每次手动输入（localStorage 明文可被 XSS/共用电脑窃取）
     localStorage.setItem(SAVED_USER_KEY, username);
-    localStorage.setItem(SAVED_PASS_KEY, password);
+    localStorage.removeItem(SAVED_PASS_KEY);
   } else {
+    // 原生端使用系统 Keychain/Keystore 加密存储
     await Promise.all([
       SecureStore.setItemAsync(SAVED_USER_KEY, username),
       SecureStore.setItemAsync(SAVED_PASS_KEY, password),
@@ -286,7 +290,7 @@ export default function SignInScreen() {
                   }}>
                     {rememberMe && <Check size={13} color="#fff" strokeWidth={3} />}
                   </View>
-                  <Text style={{ fontSize: 13, color: '#6B778C', fontFamily: 'Nunito_400Regular' }}>记住密码</Text>
+                  <Text style={{ fontSize: 13, color: '#6B778C', fontFamily: 'Nunito_400Regular' }}>记住用户名</Text>
                 </Pressable>
                 <Pressable
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}

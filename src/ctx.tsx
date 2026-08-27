@@ -4,7 +4,7 @@ import { AppState, Platform } from 'react-native';
 
 import { supabase } from '@/client/supabase';
 import { resetLocal } from '@/lib/local';
-import { initSyncEngine, scheduleSync } from '@/lib/sync';
+import { initSyncEngine, isNetworkError, scheduleSync } from '@/lib/sync';
 
 export type UserProfile = {
   id: string;
@@ -81,7 +81,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const appStateSubscription = AppState.addEventListener('change', async (nextState) => {
       if (Platform.OS !== 'web' && appState.current.match(/inactive|background/) && nextState === 'active') {
         const { error } = await supabase.auth.refreshSession();
-        if (error) {
+        // 仅当会话真正失效（token 过期/无效）才登出。
+        // 断网/网络抖动时刷新失败不代表会话失效，此时登出会触发
+        // resetLocal 清空本地缓存与离线同步队列，造成未同步数据丢失。
+        if (error && !isNetworkError(error)) {
           await supabase.auth.signOut();
         }
       }

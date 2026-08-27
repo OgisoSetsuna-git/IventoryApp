@@ -100,10 +100,10 @@ export default function ReplenishmentScreen() {
         toast.show('补货单已下载', 'success');
       } else {
         const { File, Paths } = await import('expo-file-system');
-        const Sharing = (await import('expo-sharing')).default;
+        const Sharing = await import('expo-sharing');
         const file = new File(Paths.cache, `replenishment_${Date.now()}.txt`);
         file.write(content);
-        const canShare = await Sharing.isAvailableAsync();
+        const canShare = typeof Sharing?.isAvailableAsync === 'function' && await Sharing.isAvailableAsync();
         if (canShare) {
           await Sharing.shareAsync(file.uri, { mimeType: 'text/plain', dialogTitle: '分享补货建议单' });
         } else {

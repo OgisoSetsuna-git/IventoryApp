@@ -12,7 +12,7 @@ import { useToast } from '@/components/ui/toast';
 import { useSession } from '@/ctx';
 import { getCategories, getProducts, softDeleteProduct } from '@/lib/database';
 import { haptic } from '@/lib/haptics';
-import { onSyncComplete, useSyncCompleted, useSyncStatus } from '@/lib/sync';
+import { onSyncComplete } from '@/lib/sync';
 import { useTheme } from '@/lib/use-theme';
 import type { Category, Product } from '@/types';
 import { getStockStatus } from '@/types';
@@ -174,16 +174,6 @@ export default function ProductsScreen() {
   const [sheetAnim] = useState(new Animated.Value(0));
   // 紧凑模式（v19：盘点核对场景，单屏 15+ 条）
   const [compactMode, setCompactMode] = useState(false);
-  // 登录后首次云端同步完成前显示骨架屏（避免"空数据"闪烁）
-  const { online } = useSyncStatus();
-  const syncDone = useSyncCompleted();
-  const [syncGaveUp, setSyncGaveUp] = useState(false);
-  useEffect(() => { if (!online) setSyncGaveUp(true); }, [online]);
-  useEffect(() => {
-    const t = setTimeout(() => setSyncGaveUp(true), 5000);
-    return () => clearTimeout(t);
-  }, []);
-  const showSkeleton = loading || (online && !syncDone && !syncGaveUp);
 
   // deep link：首页点击预警/零库存卡片跳转带 status 参数
   useEffect(() => {
@@ -377,7 +367,7 @@ export default function ProductsScreen() {
           </PressableScale>
         </View>
 
-          {showSkeleton ? (
+          {loading ? (
             <FlatList
               data={[1, 2, 3, 4, 5]}
               keyExtractor={(i) => String(i)}

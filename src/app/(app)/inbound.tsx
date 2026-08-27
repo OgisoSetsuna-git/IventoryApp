@@ -306,13 +306,13 @@ export default function InboundScreen() {
       {/* 底部固定操作区：键盘弹出时自动上移让位 */}
       {step === 2 && (
         <View style={{ backgroundColor: theme.card, borderTopWidth: 0.5, borderTopColor: theme.divider, paddingHorizontal: 16, paddingTop: 12, paddingBottom: insets.bottom + 16 + keyboardHeight, shadowColor: theme.shadow, shadowOffset: { width: 0, height: -2 }, shadowOpacity: 0.06, shadowRadius: 8 }}>
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <PressableScale style={{ flex: 1, backgroundColor: theme.muted, paddingVertical: 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }} onPress={handleContinue}>
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+            <PressableScale style={{ backgroundColor: theme.muted, paddingHorizontal: 16, paddingVertical: 11, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }} onPress={handleContinue}>
               <Text style={{ color: theme.sub, fontWeight: '700', fontFamily: 'Nunito_700Bold', fontSize: 13 }}>继续添加</Text>
             </PressableScale>
             <AlertDialog open={showConfirm} onOpenChange={setShowConfirm}>
-              <PressableScale style={{ flex: 2, backgroundColor: '#0052CC', paddingVertical: 16, borderRadius: 14, alignItems: 'center', justifyContent: 'center', shadowColor: '#0052CC', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.35, shadowRadius: 8 }} onPress={() => setShowConfirm(true)}>
-                <Text style={{ color: '#fff', fontWeight: '800', fontFamily: 'Nunito_800ExtraBold', fontSize: 16 }}>确认入库 {qty} {selected?.unit}</Text>
+              <PressableScale style={{ flex: 1, backgroundColor: '#0052CC', paddingVertical: 13, borderRadius: 12, alignItems: 'center', justifyContent: 'center', shadowColor: '#0052CC', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.35, shadowRadius: 8 }} onPress={() => setShowConfirm(true)}>
+                <Text style={{ color: '#fff', fontWeight: '800', fontFamily: 'Nunito_800ExtraBold', fontSize: 14 }}>确认入库 {qty} {selected?.unit}</Text>
               </PressableScale>
 
               {/* 确认入库对话框（加宽 + 内容突出） */}
@@ -356,7 +356,7 @@ export default function InboundScreen() {
                     <Text style={{ color: theme.sub, fontWeight: '700', fontFamily: 'Nunito_700Bold', fontSize: 15 }}>取消</Text>
                   </PressableScale>
                   <PressableScale style={{ flex: 1.6, backgroundColor: '#0052CC', height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', shadowColor: '#0052CC', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.3, shadowRadius: 8 }} onPress={handleConfirm} disabled={submitting}>
-                    {submitting ? <ActivityIndicator size="small" color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '800', fontFamily: 'Nunito_800ExtraBold', fontSize: 16 }}>确认入库</Text>}
+                    {submitting ? <ActivityIndicator size="small" color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '800', fontFamily: 'Nunito_800ExtraBold', fontSize: 15 }}>确认入库</Text>}
                   </PressableScale>
                 </View>
               </AlertDialogContent>

@@ -58,8 +58,11 @@ export default function ProductNewScreen() {
     const picked = await pickProductImage();
     if (picked) {
       // 上传云端存储（公开 URL），换机/重装/升级后图片不丢失
-      const url = await uploadProductImage(picked);
-      setImageUri(url);
+      const res = await uploadProductImage(picked);
+      setImageUri(res.url);
+      if (!res.cloud) {
+        toast.show('图片仅保存在本机，未上传云端（重装 App 后可能丢失）', 'info');
+      }
     }
   };
 

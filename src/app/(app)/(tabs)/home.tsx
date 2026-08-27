@@ -16,7 +16,7 @@ import { PressableScale } from '@/components/ui/pressable-scale';
 import { useSession } from '@/ctx';
 import { getDashboardStats } from '@/lib/database';
 import { haptic } from '@/lib/haptics';
-import { onSyncComplete, useSyncCompleted, useSyncStatus } from '@/lib/sync';
+import { onSyncComplete, useSyncStatus } from '@/lib/sync';
 import { useTheme } from '@/lib/use-theme';
 import type { DashboardStats, StockLog } from '@/types';
 import { formatQuantityChange } from '@/types';
@@ -125,16 +125,6 @@ export default function HomeScreen() {
   // 手电筒（去库房时可一键照明）
   const [torchOn, setTorchOn] = useState(false);
   const [torchSupport, setTorchSupport] = useState(true);
-
-  // 登录后首次云端同步完成前保持加载态（避免先显示 0 再跳数据）
-  const syncDone = useSyncCompleted();
-  const [syncGaveUp, setSyncGaveUp] = useState(false);
-  useEffect(() => { if (!online) setSyncGaveUp(true); }, [online]);
-  useEffect(() => {
-    const t = setTimeout(() => setSyncGaveUp(true), 5000);
-    return () => clearTimeout(t);
-  }, []);
-  const showSpinner = loading || (online && !syncDone && !syncGaveUp);
 
   const username = session?.user?.email?.replace('@miaoda.com', '') ?? '仓管员';
   const initial = username.slice(0, 1).toUpperCase();
@@ -267,7 +257,7 @@ export default function HomeScreen() {
           </View>
 
           {/* 统计卡片（可点击 deep link） */}
-          {showSpinner ? (
+          {loading ? (
             <View style={{ paddingVertical: 20, alignItems: 'center' }}>
               <ActivityIndicator color="rgba(255,255,255,0.7)" />
             </View>
@@ -333,7 +323,7 @@ export default function HomeScreen() {
             </PressableScale>
           </View>
         ) : (
-          !showSpinner && (
+          !loading && (
             <View style={{ paddingHorizontal: 16, paddingTop: 18 }}>
               <View style={{ backgroundColor: theme.card, borderRadius: 18, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12, shadowColor: theme.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 8 }}>
                 <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: '#E3FCEF', alignItems: 'center', justifyContent: 'center' }}>
@@ -428,7 +418,7 @@ export default function HomeScreen() {
               shadowRadius: 8,
             }}
           >
-            {showSpinner ? (
+            {loading ? (
               <View style={{ paddingVertical: 40, alignItems: 'center' }}>
                 <ActivityIndicator color="#0052CC" />
               </View>

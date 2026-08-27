@@ -55,10 +55,10 @@ export default function BatchImportScreen() {
       toast.show('模板已下载，可直接用 Excel 编辑', 'success');
     } else {
       const { File, Paths } = await import('expo-file-system');
-      const Sharing = (await import('expo-sharing')).default;
+      const Sharing = await import('expo-sharing');
       const file = new File(Paths.cache, 'import_template.csv');
       file.write('\uFEFF' + content);
-      if (await Sharing.isAvailableAsync()) {
+      if (typeof Sharing?.isAvailableAsync === 'function' && await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', dialogTitle: '保存导入模板' });
       } else {
         toast.show('当前设备不支持分享，文件已写入缓存目录', 'info');

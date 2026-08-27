@@ -220,7 +220,7 @@ export async function updateProduct(id: string, data: Partial<{
     updated_at: nowIso(),
   };
 
-  const patch: Record<string, unknown> = { updated_at: next.updated_at };
+  const patch: Record<string, unknown> = { version: next.version, updated_at: next.updated_at };
   if (data.name !== undefined) patch.name = next.name;
   if (data.code !== undefined) patch.code = next.code;
   if (data.category_id !== undefined) patch.category_id = next.category_id;
@@ -247,7 +247,7 @@ export async function softDeleteProduct(id: string): Promise<void> {
 
   const done = await cloudWrite(async () => {
     const { error } = await supabase.from('products')
-      .update({ is_deleted: 1, deleted_at: next.deleted_at, updated_at: next.updated_at })
+      .update({ is_deleted: 1, deleted_at: next.deleted_at, version: next.version, updated_at: next.updated_at })
       .eq('id', id);
     return { data: true, error };
   });
@@ -264,7 +264,7 @@ export async function restoreProduct(id: string): Promise<void> {
 
   const done = await cloudWrite(async () => {
     const { error } = await supabase.from('products')
-      .update({ is_deleted: 0, deleted_at: null, updated_at: next.updated_at })
+      .update({ is_deleted: 0, deleted_at: null, version: next.version, updated_at: next.updated_at })
       .eq('id', id);
     return { data: true, error };
   });

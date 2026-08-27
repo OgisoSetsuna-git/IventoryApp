@@ -12,6 +12,12 @@ export interface PickedImage {
   fileName: string;
 }
 
+export interface UploadResult {
+  url: string;
+  /** true=已上传云端（永久保存）；false=仅保存在本机（重装/清理后可能丢失） */
+  cloud: boolean;
+}
+
 /**
  * 打开图片选择器，返回可上传的图片信息。
  * 返回 null 表示用户取消。
@@ -41,7 +47,7 @@ export async function pickProductImage(): Promise<PickedImage | null> {
  * 商品图片改为云端 URL 后，换机 / 重装 / 升级都不会丢失；
  * 断网或存储未配置时回退为本地文件 URI（仅当前设备可见）。
  */
-export async function uploadProductImage(img: PickedImage): Promise<string> {
+export async function uploadProductImage(img: PickedImage): Promise<UploadResult> {
   try {
     const res = await fetch(img.uri);
     const buf = await res.arrayBuffer();
@@ -55,7 +61,7 @@ export async function uploadProductImage(img: PickedImage): Promise<string> {
     if (error) throw error;
     if (data?.path) {
       const { data: pub } = supabase.storage.from(PRODUCT_IMG_BUCKET).getPublicUrl(data.path);
-      return pub.publicUrl;
+      return { url: pub.publicUrl, cloud: true };
     }
     throw new Error('upload empty');
   } catch {
@@ -65,9 +71,9 @@ export async function uploadProductImage(img: PickedImage): Promise<string> {
       const src = new File(img.uri);
       const dest = new File(Paths.document, `product_img_${Date.now()}${src.extension || '.jpg'}`);
       src.copy(dest);
-      return dest.uri;
+      return { url: dest.uri, cloud: false };
     } catch {
-      return img.uri;
+      return { url: img.uri, cloud: false };
     }
   }
 }

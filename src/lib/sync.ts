@@ -59,17 +59,6 @@ export function useSyncStatus(): SyncState {
   return state;
 }
 
-/**
- * 挂载后是否已至少完成过一次云端同步。
- * 登录后本地缓存为空，需要等 pull() 拉取完成才有数据；
- * 用它在首屏显示骨架屏而不是"空数据"，配合 onSyncComplete 自动刷新。
- */
-export function useSyncCompleted(): boolean {
-  const [done, setDone] = useState(false);
-  useEffect(() => onSyncComplete(() => setDone(true)), []);
-  return done;
-}
-
 /** 当前是否联网（查询失败时乐观返回 true，让请求自行尝试） */
 export async function isOnlineNow(): Promise<boolean> {
   try {
@@ -119,7 +108,7 @@ async function refreshPending(): Promise<void> {
 }
 
 // ---- 同步周期 ----
-type FlushResult = 'ok' | 'business' | 'network';
+type FlushResult = 'ok' | 'business' | 'conflict' | 'network';
 
 export async function syncNow(): Promise<{ flushed: number; pulled: boolean; error?: string }> {
   if (state.syncing) return { flushed: 0, pulled: false, error: 'busy' };
@@ -149,9 +138,16 @@ export async function syncNow(): Promise<{ flushed: number; pulled: boolean; err
         setState({ online: false });
         lastError = '网络中断，队列将在联网后自动重试';
         break;
+      } else if (r === 'conflict') {
+        // 云端已有更新（商品被其它设备改过）：本地旧数据作废，出队丢弃，
+        // 随后的 pull() 会以云端数据校准本地缓存
+        await dequeue(op.id);
+        lastError = `「${describeOp(op)}」云端已有更新，本地修改已放弃（以云端为准）`;
       } else {
-        // 业务失败（如商品已被远端删除）：跳过但保留在队列中，错误上浮给 UI
-        lastError = `同步失败：${describeOp(op)}`;
+        // 业务失败（如商品已被远端删除/库存不足）：云端为准，出队丢弃。
+        // 若保留在队列中会每次同步无限重试，且与拉取后的本地缓存不一致
+        await dequeue(op.id);
+        lastError = `同步失败已跳过：${describeOp(op)}（以云端数据为准）`;
       }
     }
 
@@ -193,6 +189,26 @@ async function flushOp(op: QueueOp): Promise<FlushResult> {
   try {
     switch (op.op) {
       case 'upsert': {
+        // 商品可能被多台设备编辑：先按"云端 updated_at 不新于本地"条件更新。
+        // 命中 0 行说明云端已有更新（或行不存在），需区分"冲突丢弃"与"插入"，
+        // 避免离线旧数据静默覆盖云端新数据。
+        if (op.table === 'products') {
+          const payload = op.payload as Record<string, unknown>;
+          const { data: updated, error } = await supabase
+            .from('products')
+            .update(payload)
+            .eq('id', op.row_id)
+            .lte('updated_at', payload.updated_at as string)
+            .select('id');
+          if (error) return isNetworkError(error) ? 'network' : 'business';
+          if (updated && updated.length > 0) return 'ok';
+          const { data: exists, error: e2 } = await supabase
+            .from('products').select('id').eq('id', op.row_id).maybeSingle();
+          if (e2) return isNetworkError(e2) ? 'network' : 'business';
+          if (exists) return 'conflict';
+          const { error: e3 } = await supabase.from('products').insert(payload);
+          return e3 ? (isNetworkError(e3) ? 'network' : 'business') : 'ok';
+        }
         const { error } = await supabase.from(op.table!).upsert(op.payload, { onConflict: 'id' });
         return error ? (isNetworkError(error) ? 'network' : 'business') : 'ok';
       }
