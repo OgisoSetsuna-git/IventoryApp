@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "旭丽五交化库存通",
-    "slug": "xuli-inventory",
+    "slug": "xuli-inventory-v2",
     "scheme": "appduakrzait3b5",
     "version": "1.0.27",
     "orientation": "portrait",
@@ -19,11 +19,23 @@
       },
       "predictiveBackGestureEnabled": false,
       "versionCode": 1,
-      "package": "com.miaoda.appduakrzait3b5"
+      "package": "com.miaoda.appduakrzait3b5",
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.INTERNET",
+        "android.permission.CAMERA"
+      ]
     },
     "web": {
       "bundler": "metro",
       "favicon": "./assets/favicon.png"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/6ed7c6c6-6932-40af-b1ae-4636f93a2b27",
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD"
     },
     "plugins": [
       "expo-router",
@@ -48,13 +60,21 @@
         {
           "cameraPermission": "允许库存通访问相机以扫描商品条码"
         }
-      ]
+      ],
+      "@sentry/react-native"
     ],
     "router": {
       "root": "src"
     },
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "6ed7c6c6-6932-40af-b1ae-4636f93a2b27"
+      }
+    },
+    "owner": "ogisosetsuna"
   }
 }
