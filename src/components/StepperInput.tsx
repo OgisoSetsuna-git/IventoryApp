@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
-import { View, Text, Pressable, TextInput } from 'react-native';
-import { Minus, Plus } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
+import { Minus, Plus } from 'lucide-react-native';
+import { useRef, useState } from 'react';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import { useTheme } from '@/lib/use-theme';
 
 interface StepperInputProps {
@@ -11,6 +11,8 @@ interface StepperInputProps {
   onChange: (v: number) => void;
   onMaxReached?: () => void;
   quickSteps?: number[];
+  /** 紧凑模式：缩小按钮与数字，用于入库/出库表单节流空间 */
+  compact?: boolean;
 }
 
 const MONO = 'Nunito_700Bold';
@@ -22,6 +24,7 @@ export default function StepperInput({
   onChange,
   onMaxReached,
   quickSteps = [10, 50, 100],
+  compact = false,
 }: StepperInputProps) {
   const theme = useTheme();
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -31,6 +34,11 @@ export default function StepperInput({
 
   const canDecrease = value > min;
   const canIncrease = max === undefined || value < max;
+
+  const btnSize = compact ? 40 : 48;
+  const numFont = compact ? 24 : 30;
+  const numWidth = compact ? 72 : 90;
+  const gap = compact ? 10 : 16;
 
   const step = (delta: number) => {
     const next = value + delta;
@@ -72,12 +80,12 @@ export default function StepperInput({
 
   return (
     <View style={{ alignItems: 'center' }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap }}>
         <Pressable
           style={{
-            width: 48,
-            height: 48,
-            borderRadius: 12,
+            width: btnSize,
+            height: btnSize,
+            borderRadius: compact ? 10 : 12,
             alignItems: 'center',
             justifyContent: 'center',
             borderWidth: 1.5,
@@ -90,7 +98,7 @@ export default function StepperInput({
           disabled={!canDecrease}
           accessibilityLabel="减少数量"
         >
-          <Minus size={20} color={canDecrease ? theme.primary : theme.hint} />
+          <Minus size={compact ? 18 : 20} color={canDecrease ? theme.primary : theme.hint} />
         </Pressable>
 
         {editing ? (
@@ -102,9 +110,9 @@ export default function StepperInput({
             onBlur={commitDraft}
             onSubmitEditing={commitDraft}
             style={{
-              width: 90,
+              width: numWidth,
               textAlign: 'center',
-              fontSize: 30,
+              fontSize: numFont,
               fontWeight: '800',
               color: theme.text,
               fontFamily: MONO,
@@ -116,10 +124,10 @@ export default function StepperInput({
           <Pressable onPress={() => { setDraft(String(value)); setEditing(true); }} hitSlop={8}>
             <Text
               style={{
-                fontSize: 30,
+                fontSize: numFont,
                 fontWeight: '800',
                 color: theme.text,
-                width: 90,
+                width: numWidth,
                 textAlign: 'center',
                 fontFamily: MONO,
                 fontVariant: ['tabular-nums'],
@@ -132,9 +140,9 @@ export default function StepperInput({
 
         <Pressable
           style={{
-            width: 48,
-            height: 48,
-            borderRadius: 12,
+            width: btnSize,
+            height: btnSize,
+            borderRadius: compact ? 10 : 12,
             alignItems: 'center',
             justifyContent: 'center',
             borderWidth: 1.5,
@@ -147,33 +155,35 @@ export default function StepperInput({
           disabled={!canIncrease}
           accessibilityLabel="增加数量"
         >
-          <Plus size={20} color={canIncrease ? theme.primary : theme.hint} />
+          <Plus size={compact ? 18 : 20} color={canIncrease ? theme.primary : theme.hint} />
         </Pressable>
       </View>
 
       {/* 快捷按钮 */}
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
-        {quickSteps.map((s) => {
-          const disabled = max !== undefined && value + s > max;
-          return (
-            <Pressable
-              key={s}
-              disabled={disabled}
-              onPress={() => step(s)}
-              style={{
-                paddingHorizontal: 14,
-                paddingVertical: 7,
-                borderRadius: 10,
-                backgroundColor: disabled ? theme.muted : theme.primaryBg,
-                borderWidth: 1,
-                borderColor: disabled ? theme.border : theme.primary,
-              }}
-            >
-              <Text style={{ fontSize: 13, fontWeight: '700', color: disabled ? theme.hint : theme.primary, fontFamily: MONO }}>+{s}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      {quickSteps.length > 0 && (
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: compact ? 10 : 16 }}>
+          {quickSteps.map((s) => {
+            const disabled = max !== undefined && value + s > max;
+            return (
+              <Pressable
+                key={s}
+                disabled={disabled}
+                onPress={() => step(s)}
+                style={{
+                  paddingHorizontal: compact ? 11 : 14,
+                  paddingVertical: compact ? 6 : 7,
+                  borderRadius: 10,
+                  backgroundColor: disabled ? theme.muted : theme.primaryBg,
+                  borderWidth: 1,
+                  borderColor: disabled ? theme.border : theme.primary,
+                }}
+              >
+                <Text style={{ fontSize: 13, fontWeight: '700', color: disabled ? theme.hint : theme.primary, fontFamily: MONO }}>+{s}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
     </View>
   );
 }

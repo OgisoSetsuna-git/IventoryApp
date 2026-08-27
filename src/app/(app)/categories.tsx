@@ -1,13 +1,13 @@
-import { useState, useCallback } from 'react';
-import {
-  View, Text, TextInput, Pressable, FlatList, ActivityIndicator,
-  KeyboardAvoidingView,
+import { useFocusEffect, useRouter } from 'expo-router';
+import { Check, Pencil, Plus, Search, Trash2, X } from 'lucide-react-native';
+import { useCallback, useState } from 'react';
+import {ActivityIndicator,FlatList, 
+  KeyboardAvoidingView,Pressable, Text, TextInput, 
+  View, 
 } from 'react-native';
-import { useRouter, useFocusEffect } from 'expo-router';
-import { X, Plus, Pencil, Trash2, Check } from 'lucide-react-native';
-import { getCategories, createCategory, updateCategory, deleteCategory } from '@/lib/database';
-import type { Category } from '@/types';
+import { createCategory, deleteCategory, getCategories, updateCategory } from '@/lib/database';
 import { useTheme } from '@/lib/use-theme';
+import type { Category } from '@/types';
 
 export default function CategoriesScreen() {
   const theme = useTheme();
@@ -20,6 +20,7 @@ export default function CategoriesScreen() {
   const [newName, setNewName] = useState('');
   const [showAdd, setShowAdd] = useState(false);
   const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
 
   const reload = async () => {
     setCategories(await getCategories());
@@ -63,6 +64,9 @@ export default function CategoriesScreen() {
     }
   };
 
+  const q = search.trim().toLowerCase();
+  const filteredCategories = q ? categories.filter((c) => c.name.toLowerCase().includes(q)) : categories;
+
   return (
     <KeyboardAvoidingView
       behavior={process.env.EXPO_OS === 'ios' ? 'padding' : 'height'}
@@ -80,6 +84,24 @@ export default function CategoriesScreen() {
         >
           <Plus size={18} color="#fff" />
         </Pressable>
+      </View>
+
+      {/* 分类搜索 */}
+      <View className="mx-4 mt-3 flex-row items-center bg-muted rounded-xl px-3 gap-2">
+        <Search size={15} color="#9CA3AF" />
+        <TextInput
+          className="flex-1 py-2.5 text-sm text-foreground"
+          placeholder="搜索分类..."
+          placeholderTextColor="#9CA3AF"
+          value={search}
+          onChangeText={setSearch}
+          returnKeyType="search"
+        />
+        {search.length > 0 && (
+          <Pressable onPress={() => setSearch('')} hitSlop={8} className="p-1">
+            <X size={14} color="#9CA3AF" />
+          </Pressable>
+        )}
       </View>
 
       {/* Add new category */}
@@ -116,7 +138,7 @@ export default function CategoriesScreen() {
         </View>
       ) : (
         <FlatList
-          data={categories}
+          data={filteredCategories}
           keyExtractor={(item) => item.id}
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{ paddingTop: 16, paddingBottom: 40 }}
@@ -125,8 +147,12 @@ export default function CategoriesScreen() {
               <View className="w-16 h-16 rounded-full bg-muted items-center justify-center">
                 <Plus size={28} color="#9CA3AF" />
               </View>
-              <Text className="text-foreground font-semibold text-base">暂无分类</Text>
-              <Text className="text-muted-foreground text-sm">点击右上角 + 新建分类</Text>
+              <Text className="text-foreground font-semibold text-base">
+                {q ? '未找到相关分类' : '暂无分类'}
+              </Text>
+              <Text className="text-muted-foreground text-sm">
+                {q ? '换个关键词试试' : '点击右上角 + 新建分类'}
+              </Text>
             </View>
           }
           renderItem={({ item, index }) => {

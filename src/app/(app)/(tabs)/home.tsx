@@ -1,24 +1,25 @@
-import { useCallback, useState } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, Pressable, Modal } from 'react-native';
-import { useRouter, useFocusEffect } from 'expo-router';
-import type { RelativePathString } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  ArrowDownCircle, ArrowUpCircle, ClipboardList, Package,
-  ChevronRight, Inbox, PlusCircle, AlertTriangle, CheckCircle2, ShoppingCart, X, Plus,
-} from 'lucide-react-native';
-import * as Network from 'expo-network';
-import { getDashboardStats, getSyncQueueCount } from '@/lib/database';
-import { formatQuantityChange } from '@/types';
-import type { DashboardStats, StockLog } from '@/types';
-import OfflineBanner from '@/components/OfflineBanner';
-import { PressableScale } from '@/components/ui/pressable-scale';
-import { EmptyState } from '@/components/ui/empty-state';
-import { useSession } from '@/ctx';
 import { Image } from 'expo-image';
-import { useTheme } from '@/lib/use-theme';
+import { LinearGradient } from 'expo-linear-gradient';
+import type { RelativePathString } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
+import * as ExpoTorch from 'expo-torch';
+import {
+  AlertTriangle, ArrowDownCircle, ArrowUpCircle, CheckCircle2,
+  ChevronRight, ClipboardList, Flashlight, Inbox, Plus, ShoppingCart, X,
+} from 'lucide-react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import OfflineBanner from '@/components/OfflineBanner';
+import { EmptyState } from '@/components/ui/empty-state';
+import { PressableScale } from '@/components/ui/pressable-scale';
+import { useSession } from '@/ctx';
+import { getDashboardStats } from '@/lib/database';
 import { haptic } from '@/lib/haptics';
+import { onSyncComplete, useSyncCompleted, useSyncStatus } from '@/lib/sync';
+import { useTheme } from '@/lib/use-theme';
+import type { DashboardStats, StockLog } from '@/types';
+import { formatQuantityChange } from '@/types';
 
 // ---- FAB 快捷操作配置（v19 行动型首页）----
 const FAB_ACTIONS = [
@@ -117,36 +118,59 @@ export default function HomeScreen() {
   const { session, profile: userProfile } = useSession();
   const theme = useTheme();
   const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [isOffline, setIsOffline] = useState(false);
-  const [pendingSync, setPendingSync] = useState(0);
+  // 网络与同步状态来自同步引擎（NetInfo 实时监听）
+  const { online, pending: pendingSync } = useSyncStatus();
+  const isOffline = !online;
   const [loading, setLoading] = useState(true);
+  // 手电筒（去库房时可一键照明）
+  const [torchOn, setTorchOn] = useState(false);
+  const [torchSupport, setTorchSupport] = useState(true);
+
+  // 登录后首次云端同步完成前保持加载态（避免先显示 0 再跳数据）
+  const syncDone = useSyncCompleted();
+  const [syncGaveUp, setSyncGaveUp] = useState(false);
+  useEffect(() => { if (!online) setSyncGaveUp(true); }, [online]);
+  useEffect(() => {
+    const t = setTimeout(() => setSyncGaveUp(true), 5000);
+    return () => clearTimeout(t);
+  }, []);
+  const showSpinner = loading || (online && !syncDone && !syncGaveUp);
 
   const username = session?.user?.email?.replace('@miaoda.com', '') ?? '仓管员';
   const initial = username.slice(0, 1).toUpperCase();
 
+  const refresh = useCallback(async (initialLoad: boolean) => {
+    if (initialLoad) setLoading(true);
+    try {
+      const s = await getDashboardStats();
+      setStats(s);
+    } finally {
+      if (initialLoad) setLoading(false);
+    }
+  }, []);
+
   useFocusEffect(useCallback(() => {
-    let active = true;
-    (async () => {
-      // 首次无缓存时才显示 spinner，后续焦点刷新静默进行
-      if (!stats) setLoading(true);
-      try {
-        const [s, net, syncCnt] = await Promise.all([
-          getDashboardStats(),
-          Network.getNetworkStateAsync(),
-          getSyncQueueCount(),
-        ]);
-        if (!active) return;
-        setStats(s);
-        setIsOffline(!net.isConnected);
-        setPendingSync(syncCnt);
-      } finally {
-        if (active) setLoading(false);
+    void refresh(!stats);
+  }, [refresh, stats]));
+
+  // 同步完成（冲队列 + 云端拉取校准）后刷新仪表盘
+  useEffect(() => onSyncComplete(() => { void refresh(false); }), [refresh]);
+
+  const toggleTorch = async () => {
+    if (Platform.OS === 'web' || !torchSupport) return;
+    haptic('light');
+    try {
+      if (torchOn) {
+        await ExpoTorch.setStateAsync(ExpoTorch.OFF);
+        setTorchOn(false);
+      } else {
+        await ExpoTorch.setStateAsync(ExpoTorch.ON);
+        setTorchOn(true);
       }
-    })();
-    return () => {
-      active = false;
-    };
-  }, []));
+    } catch {
+      setTorchSupport(false); // 设备无闪光灯（如模拟器），隐藏按钮
+    }
+  };
 
   const trend = stats ? buildTrend(stats.recentLogs ?? []) : [];
   const maxVal = Math.max(1, ...trend.map((d) => Math.max(d.inbound, d.outbound)));
@@ -243,7 +267,7 @@ export default function HomeScreen() {
           </View>
 
           {/* 统计卡片（可点击 deep link） */}
-          {loading ? (
+          {showSpinner ? (
             <View style={{ paddingVertical: 20, alignItems: 'center' }}>
               <ActivityIndicator color="rgba(255,255,255,0.7)" />
             </View>
@@ -255,7 +279,7 @@ export default function HomeScreen() {
                   onPress={() => router.push(chip.route)}
                   style={{ flex: 1, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 14, padding: 12 }}
                 >
-                  <Text style={{ color: 'rgba(255,255,255,0.65)', fontSize: 10, marginBottom: 6 }}>
+                  <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 13, fontWeight: '600', marginBottom: 6 }}>
                     {chip.label}
                   </Text>
                   <Text
@@ -268,7 +292,7 @@ export default function HomeScreen() {
                   >
                     {chip.value}
                   </Text>
-                  <Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 10, marginTop: 3 }}>{chip.sub}</Text>
+                  <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 11, marginTop: 4 }}>{chip.sub}</Text>
                 </PressableScale>
               ))}
             </View>
@@ -309,7 +333,7 @@ export default function HomeScreen() {
             </PressableScale>
           </View>
         ) : (
-          !loading && (
+          !showSpinner && (
             <View style={{ paddingHorizontal: 16, paddingTop: 18 }}>
               <View style={{ backgroundColor: theme.card, borderRadius: 18, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12, shadowColor: theme.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 8 }}>
                 <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: '#E3FCEF', alignItems: 'center', justifyContent: 'center' }}>
@@ -404,7 +428,7 @@ export default function HomeScreen() {
               shadowRadius: 8,
             }}
           >
-            {loading ? (
+            {showSpinner ? (
               <View style={{ paddingVertical: 40, alignItems: 'center' }}>
                 <ActivityIndicator color="#0052CC" />
               </View>
@@ -494,6 +518,33 @@ export default function HomeScreen() {
           </View>
         </Pressable>
       </Modal>
+
+      {/* ── 手电筒快捷按钮（库房场景一键照明，位于 FAB 上方）── */}
+      {torchSupport && Platform.OS !== 'web' && (
+        <PressableScale
+          style={{
+            position: 'absolute',
+            right: 26,
+            bottom: insets.bottom + 88 + 66,
+            width: 46,
+            height: 46,
+            borderRadius: 23,
+            backgroundColor: torchOn ? '#FFB800' : theme.card,
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderWidth: 1.5,
+            borderColor: torchOn ? '#FFB800' : theme.border,
+            shadowColor: '#091E42',
+            shadowOffset: { width: 0, height: 3 },
+            shadowOpacity: torchOn ? 0.4 : 0.18,
+            shadowRadius: 8,
+          }}
+          onPress={toggleTorch}
+          accessibilityLabel={torchOn ? '关闭手电筒' : '打开手电筒'}
+        >
+          <Flashlight size={20} color={torchOn ? '#fff' : theme.sub} fill={torchOn ? '#fff' : 'transparent'} />
+        </PressableScale>
+      )}
 
       {/* FAB 主按钮 */}
       {!fabOpen && (

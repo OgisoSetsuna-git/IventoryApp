@@ -1,6 +1,6 @@
-import { useState, useCallback } from 'react';
 import { Tabs, useFocusEffect } from 'expo-router';
-import { Home, Package, FileText, User } from 'lucide-react-native';
+import { FileText, Home, Package, User } from 'lucide-react-native';
+import { useCallback, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getDashboardStats } from '@/lib/database';
 import { useTheme } from '@/lib/use-theme';

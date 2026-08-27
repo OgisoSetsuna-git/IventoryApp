@@ -1,10 +1,10 @@
-import { useState, useCallback } from 'react';
-import { View, Text, Pressable, FlatList, ActivityIndicator } from 'react-native';
-import { useRouter, useFocusEffect } from 'expo-router';
-import { X, RotateCcw, Package, Trash2, CheckCircle } from 'lucide-react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { CheckCircle, Package, RotateCcw, Trash2, X } from 'lucide-react-native';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
 import { getDeletedProducts, restoreProduct } from '@/lib/database';
-import type { Product } from '@/types';
 import { useTheme } from '@/lib/use-theme';
+import type { Product } from '@/types';
 
 function daysUntilPurge(deletedAt: string | null): number {
   if (!deletedAt) return 0;

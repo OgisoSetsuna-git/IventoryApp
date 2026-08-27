@@ -1,14 +1,15 @@
-import { useState, useCallback } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, TextInput, Pressable } from 'react-native';
-import { useRouter, useFocusEffect } from 'expo-router';
-import { X, ShoppingCart, Share2, ClipboardList, Minus, Plus, Package, TrendingDown } from 'lucide-react-native';
-import { getProducts, addPurchaseItems } from '@/lib/database';
-import type { Product } from '@/types';
-import { PressableScale } from '@/components/ui/pressable-scale';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { ClipboardList, Minus, Package, Plus, Share2, ShoppingCart, TrendingDown, X } from 'lucide-react-native';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState } from '@/components/ui/empty-state';
+import { PressableScale } from '@/components/ui/pressable-scale';
 import { useToast } from '@/components/ui/toast';
+import { addPurchaseItems, getProducts } from '@/lib/database';
 import { haptic } from '@/lib/haptics';
 import { useTheme } from '@/lib/use-theme';
+import type { Product } from '@/types';
 
 const MONO = 'Nunito_700Bold';
 // 默认安全缓冲量 = 预警阈值 × 20%
@@ -23,6 +24,7 @@ interface SuggestRow {
 export default function ReplenishmentScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const toast = useToast();
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<SuggestRow[]>([]);
@@ -136,8 +138,8 @@ export default function ReplenishmentScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {/* 顶栏 */}
-      <View style={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      {/* 顶栏（适配刘海屏安全区） */}
+      <View style={{ paddingHorizontal: 16, paddingTop: insets.top + 8, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <PressableScale style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: theme.muted, alignItems: 'center', justifyContent: 'center' }} onPress={() => router.back()}>
           <X size={18} color={theme.text} />
         </PressableScale>

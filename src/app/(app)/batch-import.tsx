@@ -1,19 +1,19 @@
-import { useState } from 'react';
-import {
-  View, Text, TextInput, Pressable, ScrollView, ActivityIndicator,
-} from 'react-native';
-import { useRouter } from 'expo-router';
-import {
-  X, ClipboardPaste, AlertCircle, Check, FileText, Download, ChevronDown, Pencil,
-} from 'lucide-react-native';
 import * as ExpoClipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
-import {
-  parsePasteText, createProduct, getCategories, createCategory,
-  parseCsv, mapRowsToImport, buildImportTemplate,
-} from '@/lib/database';
-import type { BatchImportRow, ImportField } from '@/lib/database';
+import { useRouter } from 'expo-router';
+import {AlertCircle, Check, ChevronDown, ClipboardPaste, Download, FileText, Pencil,
+  X, 
+} from 'lucide-react-native';
+import { useState } from 'react';
+import {ActivityIndicator,Pressable, ScrollView, Text, TextInput, 
+  View, 
+} from 'react-native';
 import { useToast } from '@/components/ui/toast';
+import type { BatchImportRow, ImportField } from '@/lib/database';
+import {buildImportTemplate,createCategory,createProduct, getCategories, mapRowsToImport, 
+  parseCsv, 
+  parsePasteText, 
+} from '@/lib/database';
 import { useTheme } from '@/lib/use-theme';
 
 const FIELD_LABELS: Record<ImportField, string> = {

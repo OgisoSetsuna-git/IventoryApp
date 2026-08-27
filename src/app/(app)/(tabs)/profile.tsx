@@ -1,28 +1,29 @@
-import { useCallback, useState } from 'react';
-import {
-  View, Text, Pressable, ScrollView, Modal, ActivityIndicator,
-} from 'react-native';
-import { useRouter, useFocusEffect } from 'expo-router';
-import type { RelativePathString } from 'expo-router';
-import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as ImagePicker from 'expo-image-picker';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { fetch } from 'expo/fetch';
-import {
-  Camera, ImageIcon, LogOut, Tag, Package, Trash2, Users,
-  ChevronRight, Shield, User, WifiOff, Bell, Moon, Database, HelpCircle, Info,
+import { Image } from 'expo-image';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import * as ImagePicker from 'expo-image-picker';
+import { LinearGradient } from 'expo-linear-gradient';
+import type { RelativePathString } from 'expo-router';
+import { useRouter } from 'expo-router';
+import {Bell, 
+  Camera, CheckCircle2,
+  ChevronRight, Database, HelpCircle, ImageIcon, Info, KeyRound, LogOut, Moon, Package, Shield, Tag, Trash2, User, Users,WifiOff, 
 } from 'lucide-react-native';
+import { useState } from 'react';
+import {ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput,
+  View, 
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '@/client/supabase';
-import { useSession } from '@/ctx';
-import { getDashboardStats, getSyncQueueCount } from '@/lib/database';
-import { PressableScale } from '@/components/ui/pressable-scale';
-import { useToast } from '@/components/ui/toast';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { PressableScale } from '@/components/ui/pressable-scale';
+import { useToast } from '@/components/ui/toast';
+import { useSession } from '@/ctx';
+import { translateError } from '@/lib/errors';
+import { useSyncStatus } from '@/lib/sync';
 import { useTheme } from '@/lib/use-theme';
 
 const BUCKET = 'appduakrzait3b5_avatars_images';
@@ -67,7 +68,8 @@ export default function ProfileScreen() {
   const { session, profile: ctxProfile, isAdmin, refreshProfile } = useSession();
   const userId = session?.user?.id ?? '';
 
-  const [pendingSync, setPendingSync] = useState(0);
+  // 同步状态（联网实时同步 / 离线暂存条数）
+  const { online, pending: pendingSync, syncing, lastSyncAt } = useSyncStatus();
   // 头像乐观更新：上传成功后立即显示新 URL，context 异步刷新
   const [localAvatarUrl, setLocalAvatarUrl] = useState<string | null>(null);
   const [showPicker, setShowPicker] = useState(false);
@@ -76,16 +78,43 @@ export default function ProfileScreen() {
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [showSignOut, setShowSignOut] = useState(false);
 
-  // profile 直接来自 SessionContext（已在登录时加载），个人中心聚焦账号与设置，不再展示库存统计
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    (async () => {
-      const pending = await getSyncQueueCount();
-      if (!active) return;
-      setPendingSync(pending);
-    })();
-    return () => { active = false; };
-  }, []));
+  // ---- 修改密码 ----
+  const [showPwd, setShowPwd] = useState(false);
+  const [oldPwd, setOldPwd] = useState('');
+  const [newPwd, setNewPwd] = useState('');
+  const [confirmPwd, setConfirmPwd] = useState('');
+  const [pwdSaving, setPwdSaving] = useState(false);
+  const [pwdError, setPwdError] = useState('');
+
+  const handleChangePassword = async () => {
+    setPwdError('');
+    if (!oldPwd || !newPwd || !confirmPwd) { setPwdError('请填写完整'); return; }
+    if (newPwd.length < 6) { setPwdError('新密码至少 6 位'); return; }
+    if (newPwd !== confirmPwd) { setPwdError('两次输入的新密码不一致'); return; }
+    const email = session?.user?.email;
+    if (!email) { setPwdError('登录信息缺失，请重新登录'); return; }
+    setPwdSaving(true);
+    try {
+      // 先校验旧密码是否正确
+      const { error: signInErr } = await supabase.auth.signInWithPassword({ email, password: oldPwd });
+      if (signInErr) {
+        setPwdError(/invalid login credentials|password|incorrect/i.test(signInErr.message)
+          ? '旧密码不正确'
+          : translateError(signInErr.message));
+        return;
+      }
+      const { error: updErr } = await supabase.auth.updateUser({ password: newPwd });
+      if (updErr) {
+        setPwdError(translateError(updErr.message));
+        return;
+      }
+      toast.show('密码修改成功', 'success');
+      setShowPwd(false);
+      setOldPwd(''); setNewPwd(''); setConfirmPwd('');
+    } finally {
+      setPwdSaving(false);
+    }
+  };
 
   const handleUpload = async (asset: ImagePicker.ImagePickerAsset) => {
     if (uploading) return;
@@ -166,15 +195,28 @@ export default function ProfileScreen() {
           {!!uploadError && <Text style={{ color: '#FFAAA5', fontSize: 12, marginTop: 10 }}>{uploadError}</Text>}
         </LinearGradient>
 
-        {/* 离线提示 */}
-        {pendingSync > 0 && (
-          <View style={{ marginHorizontal: 16, marginTop: 12 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#FFF7E6', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#FFD591' }}>
-              <WifiOff size={15} color="#FF8B00" />
-              <Text style={{ flex: 1, fontSize: 13, color: '#9A6700' }}>离线模式 · {pendingSync} 条操作待同步</Text>
-            </View>
+        {/* 同步状态卡 */}
+        <View style={{ marginHorizontal: 16, marginTop: 12 }}>
+          <View style={{
+            flexDirection: 'row', alignItems: 'center', gap: 10,
+            backgroundColor: online ? (syncing ? '#EEF4FF' : '#EFFAF3') : '#FFF7E6',
+            borderRadius: 12, padding: 12, borderWidth: 1,
+            borderColor: online ? (syncing ? '#B3CDFF' : '#B7E3C4') : '#FFD591',
+          }}>
+            {online
+              ? (syncing
+                  ? <ActivityIndicator size="small" color="#0052CC" />
+                  : <CheckCircle2 size={15} color="#00875A" />)
+              : <WifiOff size={15} color="#FF8B00" />}
+            <Text style={{ flex: 1, fontSize: 13, color: online ? (syncing ? '#0052CC' : '#006644') : '#9A6700' }}>
+              {online
+                ? (syncing
+                    ? `正在同步数据${pendingSync > 0 ? `（${pendingSync} 条待同步）` : '…'}`
+                    : `已同步${pendingSync > 0 ? ` · ${pendingSync} 条待同步` : ''}${lastSyncAt ? ` · ${formatSyncTime(lastSyncAt)}` : ''}`)
+                : `离线模式 · ${pendingSync} 条操作待同步，联网后自动同步`}
+            </Text>
           </View>
-        )}
+        </View>
 
         {/* 管理员功能 */}
         {isAdmin && (
@@ -213,6 +255,14 @@ export default function ProfileScreen() {
                 {i < visibleSettings.length - 1 && <View style={{ height: 0.5, backgroundColor: theme.divider, marginLeft: 66 }} />}
               </View>
             ))}
+            {/* 修改密码 */}
+            <PressableScale style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: theme.card, paddingHorizontal: 16, paddingVertical: 14 }} onPress={() => { setPwdError(''); setShowPwd(true); }}>
+              <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: '#6554C018', alignItems: 'center', justifyContent: 'center', marginRight: 14 }}>
+                <KeyRound size={18} color="#6554C0" />
+              </View>
+              <Text style={{ flex: 1, fontSize: 16, color: theme.text, fontFamily: 'Nunito_600SemiBold' }}>修改密码</Text>
+              <ChevronRight size={17} color={theme.hint} />
+            </PressableScale>
           </View>
         </View>
 
@@ -261,6 +311,48 @@ export default function ProfileScreen() {
         </Pressable>
       </Modal>
 
+      {/* 修改密码弹窗 */}
+      <Modal visible={showPwd} transparent animationType="fade" onRequestClose={() => setShowPwd(false)}>
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(9,30,66,0.45)', justifyContent: 'center', paddingHorizontal: 28 }} onPress={() => setShowPwd(false)}>
+          <Pressable style={{ backgroundColor: theme.card, borderRadius: 18, padding: 20 }} onPress={(e) => e.stopPropagation()}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 }}>
+              <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: '#6554C018', alignItems: 'center', justifyContent: 'center' }}>
+                <KeyRound size={18} color="#6554C0" />
+              </View>
+              <Text style={{ fontSize: 17, fontWeight: '700', color: theme.text, fontFamily: 'Nunito_700Bold' }}>修改密码</Text>
+            </View>
+
+            <Text style={{ fontSize: 12, color: theme.hint, marginBottom: 6 }}>当前密码</Text>
+            <TextInput
+              style={{ backgroundColor: theme.muted, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: theme.text, marginBottom: 12 }}
+              secureTextEntry value={oldPwd} onChangeText={setOldPwd} placeholder="请输入当前密码" placeholderTextColor={theme.hint} />
+            <Text style={{ fontSize: 12, color: theme.hint, marginBottom: 6 }}>新密码（至少 6 位）</Text>
+            <TextInput
+              style={{ backgroundColor: theme.muted, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: theme.text, marginBottom: 12 }}
+              secureTextEntry value={newPwd} onChangeText={setNewPwd} placeholder="请输入新密码" placeholderTextColor={theme.hint} />
+            <Text style={{ fontSize: 12, color: theme.hint, marginBottom: 6 }}>确认新密码</Text>
+            <TextInput
+              style={{ backgroundColor: theme.muted, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: theme.text, marginBottom: 8 }}
+              secureTextEntry value={confirmPwd} onChangeText={setConfirmPwd} placeholder="请再次输入新密码" placeholderTextColor={theme.hint} />
+
+            {!!pwdError && (
+              <Text style={{ fontSize: 12, color: '#DE350B', marginBottom: 8 }}>{pwdError}</Text>
+            )}
+
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
+              <PressableScale style={{ flex: 1, backgroundColor: theme.muted, paddingVertical: 12, borderRadius: 12, alignItems: 'center' }} onPress={() => setShowPwd(false)}>
+                <Text style={{ color: theme.sub, fontWeight: '600', fontFamily: 'Nunito_600SemiBold' }}>取消</Text>
+              </PressableScale>
+              <PressableScale style={{ flex: 1.4, backgroundColor: '#0052CC', paddingVertical: 12, borderRadius: 12, alignItems: 'center' }} onPress={handleChangePassword} disabled={pwdSaving}>
+                {pwdSaving
+                  ? <ActivityIndicator size="small" color="#fff" />
+                  : <Text style={{ color: '#fff', fontWeight: '700', fontFamily: 'Nunito_700Bold' }}>确认修改</Text>}
+              </PressableScale>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       {/* 退出登录二次确认 */}
       <AlertDialog open={showSignOut} onOpenChange={setShowSignOut}>
         <AlertDialogContent>
@@ -276,4 +368,14 @@ export default function ProfileScreen() {
       </AlertDialog>
     </View>
   );
+}
+
+/** 上次同步时间的简短展示（HH:MM） */
+function formatSyncTime(iso: string): string {
+  try {
+    const d = new Date(iso);
+    return `同步于 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  } catch {
+    return '';
+  }
 }

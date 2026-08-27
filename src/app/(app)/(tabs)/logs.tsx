@@ -1,15 +1,16 @@
-import { useCallback, useState } from 'react';
-import {
-  View, Text, Pressable, FlatList, ActivityIndicator, SectionList, TextInput, Modal,
-} from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { getStockLogs } from '@/lib/database';
-import type { StockLog, LogType } from '@/types';
-import { getLogTypeLabel, formatQuantityChange, getNoteTypeLabel } from '@/types';
 import { ChevronDown, ChevronRight, Search, X } from 'lucide-react-native';
-import { PressableScale } from '@/components/ui/pressable-scale';
+import { useCallback, useEffect, useState } from 'react';
+import {ActivityIndicator, Modal,Pressable, SectionList, Text, TextInput, 
+  View, 
+} from 'react-native';
 import { EmptyState } from '@/components/ui/empty-state';
+import { PressableScale } from '@/components/ui/pressable-scale';
+import { getStockLogs } from '@/lib/database';
+import { onSyncComplete } from '@/lib/sync';
 import { useTheme } from '@/lib/use-theme';
+import type { LogType, StockLog } from '@/types';
+import { formatQuantityChange, getLogTypeLabel, getNoteTypeLabel } from '@/types';
 
 const LOG_COLORS: Record<string, string> = {
   inbound: '#0052CC',
@@ -112,24 +113,28 @@ export default function LogsScreen() {
   const [showOperatorFilter, setShowOperatorFilter] = useState(false);
   const [showProductFilter, setShowProductFilter] = useState(false);
 
+  const load = useCallback(async () => {
+    setLoading(true);
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - activeDays + 1);
+    const y = startDate.getFullYear();
+    const mo = String(startDate.getMonth() + 1).padStart(2, '0');
+    const d = String(startDate.getDate()).padStart(2, '0');
+    const data = await getStockLogs({
+      startDate: `${y}-${mo}-${d}`,
+      types: activeTypes.length ? activeTypes : undefined,
+      limit: 200,
+    });
+    setLogs(data);
+    setLoading(false);
+  }, [activeDays, activeTypes]);
+
   useFocusEffect(useCallback(() => {
-    let active = true;
-    (async () => {
-      setLoading(true);
-      const startDate = new Date();
-      startDate.setDate(startDate.getDate() - activeDays + 1);
-      const y = startDate.getFullYear();
-      const mo = String(startDate.getMonth() + 1).padStart(2, '0');
-      const d = String(startDate.getDate()).padStart(2, '0');
-      const data = await getStockLogs({
-        startDate: `${y}-${mo}-${d}`,
-        types: activeTypes.length ? activeTypes : undefined,
-        limit: 200,
-      });
-      if (active) { setLogs(data); setLoading(false); }
-    })();
-    return () => { active = false; };
-  }, [activeDays, activeTypes]));
+    void load();
+  }, [load]));
+
+  // 云端同步完成后自动刷新日志（登录后首屏数据自动出现）
+  useEffect(() => onSyncComplete(() => { void load(); }), [load]);
 
   const toggleType = (t: LogType) => {
     setActiveTypes((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));

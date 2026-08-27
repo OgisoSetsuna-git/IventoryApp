@@ -1,243 +1,113 @@
-import * as SQLite from 'expo-sqlite';
+import { supabase } from '@/client/supabase';
 import type {
-  Category, Product, StockLog, InventorySession, InventoryItem,
-  DashboardStats, LogType
+  Category, 
+  DashboardStats, InventoryItem,InventorySession, LogType, Product, StockLog 
 } from '@/types';
-
-const isWeb = process.env.EXPO_OS === 'web';
-
-// ---- 工具函数 ----
-function genId(): string {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
-  });
-}
+import { translateError } from './errors';
+import {enqueue, 
+  genId, queueCount,type TableName,tableDelete, 
+  tableGet, tablePut, 
+} from './local';
+import { isNetworkError, isOnlineNow, pull, scheduleSync } from './sync';
 
 // ============================================================
-// Web 内存存储（预览环境不支持 expo-sqlite 的 OPFS，使用内存兜底）
+// 混合数据层：在线优先 + 离线兜底
+// - 读：始终读本地缓存（即时响应），同步引擎联网时自动拉取校准
+// - 写（联网）：直接写云端（服务端校验/行锁/并发安全），
+//   成功后更新本地缓存并后台拉取校准；网络异常自动降级离线写
+// - 写（断网）：写本地 + 操作入队，联网后由同步引擎自动冲刷
 // ============================================================
-interface WebStore {
-  categories: Category[];
-  products: Product[];
-  stockLogs: StockLog[];
-  inventorySessions: InventorySession[];
-  inventoryItems: InventoryItem[];
-  syncQueue: { id: string; status: string }[];
-  purchaseList: PurchaseItem[];
+
+const nowIso = () => new Date().toISOString();
+
+/** 类型辅助：具体接口对象 → Record<string, unknown>（用于本地表写入） */
+function asRow<T>(row: T): Record<string, unknown> {
+  return row as unknown as Record<string, unknown>;
 }
 
-let webStore: WebStore | null = null;
-
-function getWebStore(): WebStore {
-  if (!webStore) webStore = seedWebStore();
-  return webStore;
+/**
+ * 联网时写云端的统一包装：网络错误返回 null（降级离线），业务错误抛出。
+ * 接受任何带 { data, error } 的 Postgrest 响应（builder 可 thenable，await 即可）。
+ */
+async function cloudWrite<T = unknown>(
+  fn: () => PromiseLike<{ data: T | null; error: { message: string } | null }>
+): Promise<T | null> {
+  if (!(await isOnlineNow())) return null;
+  const res = await fn();
+  if (res.error) {
+    if (isNetworkError(res.error)) return null;
+    throw new Error(translateError(res.error.message));
+  }
+  return res.data;
 }
-
-function seedWebStore(): WebStore {
-  const now = new Date().toISOString();
-  const earlier = new Date(Date.now() - 86400000 * 2).toISOString();
-  const cats: Category[] = [
-    { id: 'cat-1', name: '办公用品', created_at: now, is_deleted: 0 },
-    { id: 'cat-2', name: '电子设备', created_at: now, is_deleted: 0 },
-    { id: 'cat-3', name: '清洁用品', created_at: now, is_deleted: 0 },
-  ];
-  const products: Product[] = [
-    { id: 'p1', name: 'A4复印纸', code: 'PAPER-A4-001', category_id: 'cat-1', category_name: '办公用品', stock: 500, warning_threshold: 50, unit: '箱', image_url: null, unit_price: null, is_deleted: 0, deleted_at: null, version: 1, created_at: now, updated_at: now },
-    { id: 'p2', name: '中性笔（黑色）', code: 'PEN-BLACK-001', category_id: 'cat-1', category_name: '办公用品', stock: 30, warning_threshold: 100, unit: '盒', image_url: null, unit_price: null, is_deleted: 0, deleted_at: null, version: 1, created_at: now, updated_at: now },
-    { id: 'p3', name: '笔记本电脑', code: 'LAPTOP-001', category_id: 'cat-2', category_name: '电子设备', stock: 12, warning_threshold: 5, unit: '台', image_url: null, unit_price: null, is_deleted: 0, deleted_at: null, version: 1, created_at: now, updated_at: now },
-    { id: 'p4', name: '无线鼠标', code: 'MOUSE-001', category_id: 'cat-2', category_name: '电子设备', stock: 0, warning_threshold: 10, unit: '个', image_url: null, unit_price: null, is_deleted: 0, deleted_at: null, version: 1, created_at: now, updated_at: now },
-    { id: 'p5', name: '消毒湿巾', code: 'WIPE-001', category_id: 'cat-3', category_name: '清洁用品', stock: 80, warning_threshold: 20, unit: '包', image_url: null, unit_price: null, is_deleted: 0, deleted_at: null, version: 1, created_at: now, updated_at: now },
-  ];
-  const stockLogs: StockLog[] = [
-    { id: 'l1', product_id: 'p1', product_name: 'A4复印纸', type: 'inbound', quantity_before: 300, quantity_after: 500, quantity_change: 200, operator_id: 'u1', operator_name: '管理员', note: '月度采购', note_type: 'purchase', source: 'manual', revoked: 0, created_at: now },
-    { id: 'l2', product_id: 'p3', product_name: '笔记本电脑', type: 'outbound', quantity_before: 15, quantity_after: 12, quantity_change: -3, operator_id: 'u1', operator_name: '管理员', note: '研发部领用', note_type: 'department', source: 'manual', revoked: 0, created_at: earlier },
-    { id: 'l3', product_id: 'p2', product_name: '中性笔（黑色）', type: 'inventory', quantity_before: 50, quantity_after: 30, quantity_change: -20, operator_id: 'u1', operator_name: '管理员', note: '[盘点] 盘亏', note_type: null, source: 'inventory', revoked: 0, created_at: earlier },
-  ];
-  return { categories: cats, products, stockLogs, inventorySessions: [], inventoryItems: [], syncQueue: [], purchaseList: [] };
-}
-
-// ---- Native 初始化 ----
-const dbReady = isWeb ? null : SQLite.openDatabaseAsync('inventory_v1.db').then(async (db) => {
-  await db.execAsync(`PRAGMA journal_mode = WAL;`);
-  await db.execAsync(`PRAGMA foreign_keys = ON;`);
-  await db.execAsync(`
-    CREATE TABLE IF NOT EXISTS categories (
-      id TEXT PRIMARY KEY,
-      name TEXT NOT NULL UNIQUE,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      is_deleted INTEGER NOT NULL DEFAULT 0
-    );
-
-    CREATE TABLE IF NOT EXISTS products (
-      id TEXT PRIMARY KEY,
-      name TEXT NOT NULL,
-      code TEXT NOT NULL,
-      category_id TEXT,
-      category_name TEXT,
-      stock INTEGER NOT NULL DEFAULT 0,
-      warning_threshold INTEGER NOT NULL DEFAULT 0,
-      unit TEXT NOT NULL DEFAULT '件',
-      image_url TEXT,
-      unit_price REAL,
-      is_deleted INTEGER NOT NULL DEFAULT 0,
-      deleted_at TEXT,
-      version INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_products_category ON products(category_id);
-    CREATE INDEX IF NOT EXISTS idx_products_stock ON products(stock);
-    CREATE INDEX IF NOT EXISTS idx_products_updated ON products(updated_at DESC);
-
-    CREATE TABLE IF NOT EXISTS stock_logs (
-      id TEXT PRIMARY KEY,
-      product_id TEXT NOT NULL,
-      product_name TEXT NOT NULL,
-      type TEXT NOT NULL,
-      quantity_before INTEGER NOT NULL,
-      quantity_after INTEGER NOT NULL,
-      quantity_change INTEGER NOT NULL,
-      operator_id TEXT,
-      operator_name TEXT,
-      note TEXT,
-      note_type TEXT,
-      source TEXT NOT NULL DEFAULT 'manual',
-      revoked INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_logs_created ON stock_logs(created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_logs_type ON stock_logs(type);
-    CREATE INDEX IF NOT EXISTS idx_logs_product ON stock_logs(product_id);
-
-    CREATE TABLE IF NOT EXISTS inventory_sessions (
-      id TEXT PRIMARY KEY,
-      scope_type TEXT NOT NULL,
-      category_id TEXT,
-      category_name TEXT,
-      status TEXT NOT NULL DEFAULT 'active',
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      completed_at TEXT,
-      created_by TEXT,
-      created_by_name TEXT
-    );
-
-    CREATE TABLE IF NOT EXISTS inventory_items (
-      id TEXT PRIMARY KEY,
-      session_id TEXT NOT NULL,
-      product_id TEXT NOT NULL,
-      product_name TEXT NOT NULL,
-      product_code TEXT,
-      book_stock INTEGER NOT NULL,
-      actual_stock INTEGER,
-      difference INTEGER,
-      reason TEXT,
-      note TEXT,
-      status TEXT NOT NULL DEFAULT 'pending',
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_inv_items_session ON inventory_items(session_id);
-
-    CREATE TABLE IF NOT EXISTS sync_queue (
-      id TEXT PRIMARY KEY,
-      operation_type TEXT NOT NULL,
-      entity_type TEXT NOT NULL,
-      entity_id TEXT NOT NULL,
-      payload TEXT NOT NULL,
-      local_timestamp TEXT NOT NULL,
-      client_version INTEGER NOT NULL DEFAULT 1,
-      status TEXT NOT NULL DEFAULT 'pending'
-    );
-
-    CREATE TABLE IF NOT EXISTS purchase_list (
-      id TEXT PRIMARY KEY,
-      product_id TEXT NOT NULL,
-      product_name TEXT NOT NULL,
-      product_code TEXT,
-      unit TEXT,
-      suggest_qty INTEGER NOT NULL DEFAULT 0,
-      stock INTEGER NOT NULL DEFAULT 0,
-      warning_threshold INTEGER NOT NULL DEFAULT 0,
-      status TEXT NOT NULL DEFAULT 'pending',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-  `);
-  // SQLite 迁移：为已有数据库添加 image_url 列（idempotent）
-  await db.execAsync(`ALTER TABLE products ADD COLUMN image_url TEXT;`).catch(() => {});
-  // SQLite 迁移：为已有数据库添加 unit_price 列（idempotent）
-  await db.execAsync(`ALTER TABLE products ADD COLUMN unit_price REAL;`).catch(() => {});
-  // SQLite 迁移：为 stock_logs 添加 revoked 撤回标记列（idempotent，v19 操作撤回）
-  await db.execAsync(`ALTER TABLE stock_logs ADD COLUMN revoked INTEGER NOT NULL DEFAULT 0;`).catch(() => {});
-  return db;
-});
 
 // ---- 分类 CRUD ----
 export async function getCategories(): Promise<Category[]> {
-  if (isWeb) {
-    return getWebStore().categories.filter((c) => !c.is_deleted).sort((a, b) => a.name.localeCompare(b.name));
-  }
-  const db = await dbReady!;
-  return db.getAllAsync<Category>(
-    'SELECT * FROM categories WHERE is_deleted = 0 ORDER BY name'
-  );
+  const list = await tableGet<Category>('categories');
+  return list
+    .filter((c) => !c.is_deleted)
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export async function createCategory(name: string): Promise<Category> {
   const trimmed = name.trim();
-  if (isWeb) {
-    const store = getWebStore();
-    if (store.categories.some((c) => !c.is_deleted && c.name === trimmed)) throw new Error('该分类已存在');
-    const cat: Category = { id: genId(), name: trimmed, created_at: new Date().toISOString(), is_deleted: 0 };
-    store.categories.push(cat);
-    return cat;
-  }
-  const db = await dbReady!;
-  const existing = await db.getFirstAsync<Category>(
-    'SELECT * FROM categories WHERE name = ? AND is_deleted = 0',
-    [trimmed]
-  );
-  if (existing) throw new Error('该分类已存在');
+  const cats = await tableGet<Category>('categories');
+  if (cats.some((c) => !c.is_deleted && c.name === trimmed)) throw new Error('该分类已存在');
   const id = genId();
-  await db.runAsync('INSERT INTO categories (id, name) VALUES (?, ?)', [id, trimmed]);
-  return { id, name: trimmed, created_at: new Date().toISOString(), is_deleted: 0 };
+
+  const cloudRow = await cloudWrite(() =>
+    supabase.from('categories').insert({ id, name: trimmed }).select().single()
+  );
+  if (cloudRow) {
+    const row = cloudRow as unknown as Category;
+    await tablePut('categories', [asRow(row)]);
+    scheduleSync();
+    return row;
+  }
+  // 离线：本地 + 入队
+  const row: Category = { id, name: trimmed, created_at: nowIso(), is_deleted: 0 };
+  await tablePut('categories', [asRow(row)]);
+  await enqueue({ op: 'upsert', table: 'categories', row_id: id, payload: { ...row } });
+  scheduleSync();
+  return row;
 }
 
 export async function updateCategory(id: string, name: string): Promise<void> {
   const trimmed = name.trim();
-  if (isWeb) {
-    const store = getWebStore();
-    if (store.categories.some((c) => !c.is_deleted && c.name === trimmed && c.id !== id)) throw new Error('该分类名称已存在');
-    const cat = store.categories.find((c) => c.id === id);
-    if (cat) cat.name = trimmed;
-    return;
-  }
-  const db = await dbReady!;
-  const existing = await db.getFirstAsync<Category>(
-    'SELECT * FROM categories WHERE name = ? AND id != ? AND is_deleted = 0',
-    [trimmed, id]
-  );
-  if (existing) throw new Error('该分类名称已存在');
-  await db.runAsync('UPDATE categories SET name = ? WHERE id = ?', [trimmed, id]);
+  const cats = await tableGet<Category>('categories');
+  if (cats.some((c) => !c.is_deleted && c.name === trimmed && c.id !== id)) throw new Error('该分类名称已存在');
+  const cat = cats.find((c) => c.id === id);
+  if (!cat) return;
+  const next: Category = { ...cat, name: trimmed };
+
+  const done = await cloudWrite(async () => {
+    const { error } = await supabase.from('categories').update({ name: trimmed }).eq('id', id);
+    return { data: true, error };
+  });
+  await tablePut('categories', [asRow(next)]);
+  if (!done) await enqueue({ op: 'upsert', table: 'categories', row_id: id, payload: { ...next } });
+  scheduleSync();
 }
 
 export async function deleteCategory(id: string): Promise<void> {
-  if (isWeb) {
-    const store = getWebStore();
-    if (store.products.some((p) => !p.is_deleted && p.category_id === id)) throw new Error('该分类下存在商品，无法删除');
-    const cat = store.categories.find((c) => c.id === id);
-    if (cat) cat.is_deleted = 1;
-    return;
+  const [cats, products] = await Promise.all([
+    tableGet<Category>('categories'),
+    tableGet<Product>('products'),
+  ]);
+  const cat = cats.find((c) => c.id === id);
+  if (!cat) return;
+  if (products.some((p) => !p.is_deleted && p.category_id === id)) {
+    throw new Error('该分类下存在商品，无法删除');
   }
-  const db = await dbReady!;
-  const cnt = await db.getFirstAsync<{ c: number }>(
-    'SELECT COUNT(*) as c FROM products WHERE category_id = ? AND is_deleted = 0',
-    [id]
-  );
-  if (cnt && cnt.c > 0) throw new Error('该分类下存在商品，无法删除');
-  await db.runAsync('UPDATE categories SET is_deleted = 1 WHERE id = ?', [id]);
+  const next: Category = { ...cat, is_deleted: 1 };
+
+  const done = await cloudWrite(async () => {
+    const { error } = await supabase.from('categories').update({ is_deleted: 1 }).eq('id', id);
+    return { data: true, error };
+  });
+  await tablePut('categories', [asRow(next)]);
+  if (!done) await enqueue({ op: 'upsert', table: 'categories', row_id: id, payload: { ...next } });
+  scheduleSync();
 }
 
 // ---- 商品 CRUD ----
@@ -255,46 +125,20 @@ function matchProductStatus(p: Product, status?: string): boolean {
 }
 
 export async function getProducts(filter?: ProductFilter): Promise<Product[]> {
-  if (isWeb) {
-    const store = getWebStore();
-    let list = store.products.filter((p) => !p.is_deleted);
-    if (filter?.categoryId) list = list.filter((p) => p.category_id === filter.categoryId);
-    list = list.filter((p) => matchProductStatus(p, filter?.status));
-    if (filter?.searchQuery && filter.searchQuery.trim()) {
-      const q = filter.searchQuery.trim().toLowerCase();
-      list = list.filter((p) => p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q));
-    }
-    return list.sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 500);
-  }
-  const db = await dbReady!;
-  let query = 'SELECT * FROM products WHERE is_deleted = 0';
-  const params: (string | number)[] = [];
-
-  if (filter?.categoryId) {
-    query += ' AND category_id = ?';
-    params.push(filter.categoryId);
-  }
-  if (filter?.status === 'zero') {
-    query += ' AND stock <= 0';
-  } else if (filter?.status === 'warning') {
-    query += ' AND stock > 0 AND warning_threshold > 0 AND stock <= warning_threshold';
-  } else if (filter?.status === 'normal') {
-    query += ' AND (warning_threshold = 0 OR stock > warning_threshold) AND stock > 0';
-  }
+  const list = await tableGet<Product>('products');
+  let res = list.filter((p) => !p.is_deleted);
+  if (filter?.categoryId) res = res.filter((p) => p.category_id === filter.categoryId);
+  res = res.filter((p) => matchProductStatus(p, filter?.status));
   if (filter?.searchQuery && filter.searchQuery.trim()) {
-    const q = `%${filter.searchQuery.trim().toLowerCase()}%`;
-    query += ' AND (lower(name) LIKE ? OR lower(code) LIKE ?)';
-    params.push(q, q);
+    const q = filter.searchQuery.trim().toLowerCase();
+    res = res.filter((p) => p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q));
   }
-
-  query += ' ORDER BY updated_at DESC LIMIT 500';
-  return db.getAllAsync<Product>(query, params);
+  return res.sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 500);
 }
 
 export async function getProductById(id: string): Promise<Product | null> {
-  if (isWeb) return getWebStore().products.find((p) => p.id === id) ?? null;
-  const db = await dbReady!;
-  return db.getFirstAsync<Product>('SELECT * FROM products WHERE id = ?', [id]) ?? null;
+  const list = await tableGet<Product>('products');
+  return list.find((p) => p.id === id) ?? null;
 }
 
 export async function createProduct(data: {
@@ -310,33 +154,36 @@ export async function createProduct(data: {
 }): Promise<string> {
   const code = data.code.trim();
   const name = data.name.trim();
-  if (isWeb) {
-    const store = getWebStore();
-    if (store.products.some((p) => !p.is_deleted && p.code === code)) throw new Error('商品编码已存在');
-    const id = genId();
-    const now = new Date().toISOString();
-    store.products.push({
-      id, name, code, category_id: data.category_id ?? null, category_name: data.category_name ?? null,
-      stock: data.stock, warning_threshold: data.warning_threshold, unit: data.unit ?? '件',
-      image_url: data.image_url ?? null, unit_price: data.unit_price ?? null,
-      is_deleted: 0, deleted_at: null, version: 1, created_at: now, updated_at: now,
-    });
-    return id;
-  }
-  const db = await dbReady!;
-  const existing = await db.getFirstAsync<Product>(
-    'SELECT id FROM products WHERE code = ? AND is_deleted = 0',
-    [code]
-  );
-  if (existing) throw new Error('商品编码已存在');
+  const products = await tableGet<Product>('products');
+  if (products.some((p) => !p.is_deleted && p.code === code)) throw new Error('商品编码已存在');
   const id = genId();
-  await db.runAsync(
-    `INSERT INTO products (id, name, code, category_id, category_name, stock, warning_threshold, unit, image_url, unit_price)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, name, code, data.category_id ?? null,
-     data.category_name ?? null, data.stock, data.warning_threshold, data.unit ?? '件',
-     data.image_url ?? null, data.unit_price ?? null]
+
+  const row: Product = {
+    id, name, code,
+    category_id: data.category_id ?? null,
+    category_name: data.category_name ?? null,
+    stock: data.stock,
+    warning_threshold: data.warning_threshold,
+    unit: data.unit ?? '件',
+    image_url: data.image_url ?? null,
+    unit_price: data.unit_price ?? null,
+    is_deleted: 0, deleted_at: null, version: 1,
+    created_at: nowIso(), updated_at: nowIso(),
+  };
+
+  const cloudRow = await cloudWrite(() =>
+    supabase.from('products').insert({
+      id, name, code,
+      category_id: row.category_id, category_name: row.category_name,
+      stock: row.stock, warning_threshold: row.warning_threshold,
+      unit: row.unit, image_url: row.image_url, unit_price: row.unit_price,
+    }).select().single()
   );
+  await tablePut('products', [asRow((cloudRow as unknown as Product) ?? row)]);
+  if (!cloudRow) {
+    await enqueue({ op: 'upsert', table: 'products', row_id: id, payload: { ...row } });
+  }
+  scheduleSync();
   return id;
 }
 
@@ -350,87 +197,90 @@ export async function updateProduct(id: string, data: Partial<{
   image_url: string | null;
   unit_price: number | null;
 }>): Promise<void> {
-  if (isWeb) {
-    const store = getWebStore();
-    const p = store.products.find((x) => x.id === id);
-    if (!p) return;
-    if (data.code) {
-      const code = data.code.trim();
-      if (store.products.some((x) => !x.is_deleted && x.code === code && x.id !== id)) throw new Error('商品编码已存在');
-    }
-    if (data.name !== undefined) p.name = data.name.trim();
-    if (data.code !== undefined) p.code = data.code.trim();
-    if (data.category_id !== undefined) p.category_id = data.category_id;
-    if (data.category_name !== undefined) p.category_name = data.category_name;
-    if (data.warning_threshold !== undefined) p.warning_threshold = data.warning_threshold;
-    if (data.unit !== undefined) p.unit = data.unit;
-    if (data.image_url !== undefined) p.image_url = data.image_url;
-    if (data.unit_price !== undefined) p.unit_price = data.unit_price;
-    p.version += 1;
-    p.updated_at = new Date().toISOString();
-    return;
-  }
-  const db = await dbReady!;
+  const products = await tableGet<Product>('products');
+  const p = products.find((x) => x.id === id);
+  if (!p) return;
   if (data.code) {
-    const existing = await db.getFirstAsync<Product>(
-      'SELECT id FROM products WHERE code = ? AND id != ? AND is_deleted = 0',
-      [data.code.trim(), id]
-    );
-    if (existing) throw new Error('商品编码已存在');
+    const code = data.code.trim();
+    if (products.some((x) => !x.is_deleted && x.code === code && x.id !== id)) {
+      throw new Error('商品编码已存在');
+    }
   }
-  const sets: string[] = ["updated_at = datetime('now')", 'version = version + 1'];
-  const params: (string | number | null)[] = [];
+  const next: Product = {
+    ...p,
+    name: data.name !== undefined ? data.name.trim() : p.name,
+    code: data.code !== undefined ? data.code.trim() : p.code,
+    category_id: data.category_id !== undefined ? data.category_id : p.category_id,
+    category_name: data.category_name !== undefined ? data.category_name : p.category_name,
+    warning_threshold: data.warning_threshold !== undefined ? data.warning_threshold : p.warning_threshold,
+    unit: data.unit !== undefined ? data.unit : p.unit,
+    image_url: data.image_url !== undefined ? data.image_url : p.image_url,
+    unit_price: data.unit_price !== undefined ? data.unit_price : p.unit_price,
+    version: p.version + 1,
+    updated_at: nowIso(),
+  };
 
-  if (data.name !== undefined) { sets.push('name = ?'); params.push(data.name.trim()); }
-  if (data.code !== undefined) { sets.push('code = ?'); params.push(data.code.trim()); }
-  if (data.category_id !== undefined) { sets.push('category_id = ?'); params.push(data.category_id); }
-  if (data.category_name !== undefined) { sets.push('category_name = ?'); params.push(data.category_name); }
-  if (data.warning_threshold !== undefined) { sets.push('warning_threshold = ?'); params.push(data.warning_threshold); }
-  if (data.unit !== undefined) { sets.push('unit = ?'); params.push(data.unit); }
-  if (data.image_url !== undefined) { sets.push('image_url = ?'); params.push(data.image_url); }
-  if (data.unit_price !== undefined) { sets.push('unit_price = ?'); params.push(data.unit_price); }
+  const patch: Record<string, unknown> = { updated_at: next.updated_at };
+  if (data.name !== undefined) patch.name = next.name;
+  if (data.code !== undefined) patch.code = next.code;
+  if (data.category_id !== undefined) patch.category_id = next.category_id;
+  if (data.category_name !== undefined) patch.category_name = next.category_name;
+  if (data.warning_threshold !== undefined) patch.warning_threshold = next.warning_threshold;
+  if (data.unit !== undefined) patch.unit = next.unit;
+  if (data.image_url !== undefined) patch.image_url = next.image_url;
+  if (data.unit_price !== undefined) patch.unit_price = next.unit_price;
 
-  params.push(id);
-  await db.runAsync(`UPDATE products SET ${sets.join(', ')} WHERE id = ?`, params);
+  const done = await cloudWrite(async () => {
+    const { error } = await supabase.from('products').update(patch).eq('id', id);
+    return { data: true, error };
+  });
+  await tablePut('products', [asRow(next)]);
+  if (!done) await enqueue({ op: 'upsert', table: 'products', row_id: id, payload: { ...next } });
+  scheduleSync();
 }
 
 export async function softDeleteProduct(id: string): Promise<void> {
-  if (isWeb) {
-    const p = getWebStore().products.find((x) => x.id === id);
-    if (p) { p.is_deleted = 1; p.deleted_at = new Date().toISOString(); }
-    return;
-  }
-  const db = await dbReady!;
-  await db.runAsync(
-    "UPDATE products SET is_deleted = 1, deleted_at = datetime('now') WHERE id = ?",
-    [id]
-  );
+  const products = await tableGet<Product>('products');
+  const p = products.find((x) => x.id === id);
+  if (!p) return;
+  const next: Product = { ...p, is_deleted: 1, deleted_at: nowIso(), version: p.version + 1, updated_at: nowIso() };
+
+  const done = await cloudWrite(async () => {
+    const { error } = await supabase.from('products')
+      .update({ is_deleted: 1, deleted_at: next.deleted_at, updated_at: next.updated_at })
+      .eq('id', id);
+    return { data: true, error };
+  });
+  await tablePut('products', [asRow(next)]);
+  if (!done) await enqueue({ op: 'upsert', table: 'products', row_id: id, payload: { ...next } });
+  scheduleSync();
 }
 
 export async function restoreProduct(id: string): Promise<void> {
-  if (isWeb) {
-    const p = getWebStore().products.find((x) => x.id === id);
-    if (p) { p.is_deleted = 0; p.deleted_at = null; }
-    return;
-  }
-  const db = await dbReady!;
-  await db.runAsync(
-    'UPDATE products SET is_deleted = 0, deleted_at = NULL WHERE id = ?',
-    [id]
-  );
+  const products = await tableGet<Product>('products');
+  const p = products.find((x) => x.id === id);
+  if (!p) return;
+  const next: Product = { ...p, is_deleted: 0, deleted_at: null, version: p.version + 1, updated_at: nowIso() };
+
+  const done = await cloudWrite(async () => {
+    const { error } = await supabase.from('products')
+      .update({ is_deleted: 0, deleted_at: null, updated_at: next.updated_at })
+      .eq('id', id);
+    return { data: true, error };
+  });
+  await tablePut('products', [asRow(next)]);
+  if (!done) await enqueue({ op: 'upsert', table: 'products', row_id: id, payload: { ...next } });
+  scheduleSync();
 }
 
 export async function getDeletedProducts(): Promise<Product[]> {
-  if (isWeb) {
-    return getWebStore().products.filter((p) => p.is_deleted).sort((a, b) => (b.deleted_at ?? '').localeCompare(a.deleted_at ?? ''));
-  }
-  const db = await dbReady!;
-  return db.getAllAsync<Product>(
-    'SELECT * FROM products WHERE is_deleted = 1 ORDER BY deleted_at DESC'
-  );
+  const list = await tableGet<Product>('products');
+  return list
+    .filter((p) => p.is_deleted)
+    .sort((a, b) => (b.deleted_at ?? '').localeCompare(a.deleted_at ?? ''));
 }
 
-// ---- 入库操作 ----
+// ---- 入库 ----
 export async function performInbound(
   productId: string,
   quantity: number,
@@ -439,54 +289,56 @@ export async function performInbound(
   note?: string,
   noteType?: string
 ): Promise<string> {
-  if (isWeb) {
-    const store = getWebStore();
-    const p = store.products.find((x) => x.id === productId && !x.is_deleted);
-    if (!p) throw new Error('商品不存在');
-    if (quantity <= 0) throw new Error('入库数量必须大于0');
-    const before = p.stock;
-    const after = before + quantity;
-    p.stock = after;
-    p.updated_at = new Date().toISOString();
-    p.version += 1;
-    const logId = genId();
-    store.stockLogs.push({
-      id: logId, product_id: productId, product_name: p.name, type: 'inbound',
-      quantity_before: before, quantity_after: after, quantity_change: quantity,
-      operator_id: operatorId, operator_name: operatorName, note: note ?? null, note_type: noteType ?? null,
-      source: 'manual', revoked: 0, created_at: new Date().toISOString(),
-    });
-    return logId;
-  }
-  const db = await dbReady!;
-  const product = await db.getFirstAsync<Product>(
-    'SELECT * FROM products WHERE id = ? AND is_deleted = 0',
-    [productId]
-  );
-  if (!product) throw new Error('商品不存在');
   if (quantity <= 0) throw new Error('入库数量必须大于0');
+  const products = await tableGet<Product>('products');
+  const p = products.find((x) => x.id === productId && !x.is_deleted);
+  if (!p) throw new Error('商品不存在');
 
-  const before = product.stock;
-  const after = before + quantity;
   const logId = genId();
+  const before = p.stock;
+  const after = before + quantity;
 
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
-      "UPDATE products SET stock = ?, updated_at = datetime('now'), version = version + 1 WHERE id = ?",
-      [after, productId]
-    );
-    await db.runAsync(
-      `INSERT INTO stock_logs (id, product_id, product_name, type, quantity_before, quantity_after,
-       quantity_change, operator_id, operator_name, note, note_type)
-       VALUES (?, ?, ?, 'inbound', ?, ?, ?, ?, ?, ?, ?)`,
-      [logId, productId, product.name, before, after, quantity,
-       operatorId, operatorName, note ?? null, noteType ?? null]
-    );
-  });
+  // 联网：RPC 行锁 + 服务端校验；返回 null 表示网络失败需降级
+  const rpcResult = await cloudWrite(() =>
+    supabase.rpc('perform_inbound', {
+      p_product_id: productId,
+      p_qty: quantity,
+      p_operator_id: operatorId,
+      p_operator_name: operatorName,
+      p_note: note ?? null,
+      p_note_type: noteType ?? null,
+      p_request_id: logId,
+      p_log_id: logId,
+    })
+  );
+
+  const newStock = rpcResult ? (rpcResult as { new_stock?: number }).new_stock ?? after : after;
+  const next: Product = { ...p, stock: newStock, version: p.version + 1, updated_at: nowIso() };
+  const log: StockLog = {
+    id: logId, product_id: productId, product_name: p.name, type: 'inbound',
+    quantity_before: before, quantity_after: newStock, quantity_change: quantity,
+    operator_id: operatorId, operator_name: operatorName,
+    note: note ?? null, note_type: noteType ?? null,
+    source: 'manual', revoked: 0, created_at: nowIso(),
+  };
+  await tablePut('products', [asRow(next)]);
+  await tablePut('stock_logs', [asRow(log)]);
+  if (!rpcResult) {
+    await enqueue({
+      op: 'rpc_inbound',
+      payload: {
+        product_id: productId, product_name: p.name, qty: quantity,
+        operator_id: operatorId, operator_name: operatorName,
+        note: note ?? null, note_type: noteType ?? null, log_id: logId,
+      },
+    });
+  }
+  // 联网成功也拉取一次校准（并发基线可能不同）；断网则由引擎联网后冲刷
+  scheduleSync(rpcResult ? 800 : 300);
   return logId;
 }
 
-// ---- 出库操作 ----
+// ---- 出库 ----
 export async function performOutbound(
   productId: string,
   quantity: number,
@@ -495,124 +347,164 @@ export async function performOutbound(
   note?: string,
   noteType?: string
 ): Promise<string> {
-  if (isWeb) {
-    const store = getWebStore();
-    const p = store.products.find((x) => x.id === productId && !x.is_deleted);
-    if (!p) throw new Error('商品不存在');
-    if (quantity <= 0) throw new Error('出库数量必须大于0');
-    if (p.stock < quantity) throw new Error(`库存不足，当前可用库存仅剩 ${p.stock} 件`);
-    const before = p.stock;
-    const after = before - quantity;
-    p.stock = after;
-    p.updated_at = new Date().toISOString();
-    p.version += 1;
-    const logId = genId();
-    store.stockLogs.push({
-      id: logId, product_id: productId, product_name: p.name, type: 'outbound',
-      quantity_before: before, quantity_after: after, quantity_change: -quantity,
-      operator_id: operatorId, operator_name: operatorName, note: note ?? null, note_type: noteType ?? null,
-      source: 'manual', revoked: 0, created_at: new Date().toISOString(),
-    });
-    return logId;
-  }
-  const db = await dbReady!;
-  const product = await db.getFirstAsync<Product>(
-    'SELECT * FROM products WHERE id = ? AND is_deleted = 0',
-    [productId]
-  );
-  if (!product) throw new Error('商品不存在');
   if (quantity <= 0) throw new Error('出库数量必须大于0');
-  if (product.stock < quantity) throw new Error(`库存不足，当前可用库存仅剩 ${product.stock} 件`);
+  const products = await tableGet<Product>('products');
+  const p = products.find((x) => x.id === productId && !x.is_deleted);
+  if (!p) throw new Error('商品不存在');
+  if (p.stock < quantity) throw new Error(`库存不足，当前可用库存仅剩 ${p.stock} 件`);
 
-  const before = product.stock;
-  const after = before - quantity;
   const logId = genId();
+  const before = p.stock;
+  const after = before - quantity;
 
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
-      "UPDATE products SET stock = ?, updated_at = datetime('now'), version = version + 1 WHERE id = ?",
-      [after, productId]
-    );
-    await db.runAsync(
-      `INSERT INTO stock_logs (id, product_id, product_name, type, quantity_before, quantity_after,
-       quantity_change, operator_id, operator_name, note, note_type)
-       VALUES (?, ?, ?, 'outbound', ?, ?, ?, ?, ?, ?, ?)`,
-      [logId, productId, product.name, before, after, -quantity,
-       operatorId, operatorName, note ?? null, noteType ?? null]
-    );
-  });
+  const rpcResult = await cloudWrite(() =>
+    supabase.rpc('perform_outbound', {
+      p_product_id: productId,
+      p_qty: quantity,
+      p_operator_id: operatorId,
+      p_operator_name: operatorName,
+      p_note: note ?? null,
+      p_note_type: noteType ?? null,
+      p_request_id: logId,
+      p_log_id: logId,
+    })
+  );
+
+  const newStock = rpcResult ? (rpcResult as { new_stock?: number }).new_stock ?? after : after;
+  const next: Product = { ...p, stock: newStock, version: p.version + 1, updated_at: nowIso() };
+  const log: StockLog = {
+    id: logId, product_id: productId, product_name: p.name, type: 'outbound',
+    quantity_before: before, quantity_after: newStock, quantity_change: -quantity,
+    operator_id: operatorId, operator_name: operatorName,
+    note: note ?? null, note_type: noteType ?? null,
+    source: 'manual', revoked: 0, created_at: nowIso(),
+  };
+  await tablePut('products', [asRow(next)]);
+  await tablePut('stock_logs', [asRow(log)]);
+  if (!rpcResult) {
+    await enqueue({
+      op: 'rpc_outbound',
+      payload: {
+        product_id: productId, product_name: p.name, qty: quantity,
+        operator_id: operatorId, operator_name: operatorName,
+        note: note ?? null, note_type: noteType ?? null, log_id: logId,
+      },
+    });
+  }
+  scheduleSync(rpcResult ? 800 : 300);
   return logId;
 }
 
-// ---- 操作撤回（v19）：回滚单条入/出库日志并恢复库存至操作前状态 ----
+// ---- 操作撤回：回滚单条入/出库并恢复库存 ----
 export async function undoStockLog(logId: string): Promise<void> {
-  if (isWeb) {
-    const store = getWebStore();
-    const log = store.stockLogs.find((l) => l.id === logId);
-    if (!log) throw new Error('日志不存在');
-    if (log.revoked) throw new Error('该操作已撤回');
-    const p = store.products.find((x) => x.id === log.product_id);
-    if (p) {
-      p.stock = log.quantity_before;
-      p.updated_at = new Date().toISOString();
-      p.version += 1;
-    }
-    log.revoked = 1;
-    return;
-  }
-  const db = await dbReady!;
-  const log = await db.getFirstAsync<StockLog>('SELECT * FROM stock_logs WHERE id = ?', [logId]);
+  const logs = await tableGet<StockLog>('stock_logs');
+  const log = logs.find((l) => l.id === logId);
   if (!log) throw new Error('日志不存在');
   if (log.revoked) throw new Error('该操作已撤回');
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
-      "UPDATE products SET stock = ?, updated_at = datetime('now'), version = version + 1 WHERE id = ?",
-      [log.quantity_before, log.product_id]
-    );
-    await db.runAsync('UPDATE stock_logs SET revoked = 1 WHERE id = ?', [logId]);
-  });
+  const products = await tableGet<Product>('products');
+  const p = products.find((x) => x.id === log.product_id);
+  const ts = nowIso();
+  const noteText = `[撤回] ${log.product_name} ${log.type === 'inbound' ? '入库' : '出库'} ${Math.abs(log.quantity_change)}`;
+
+  // 联网：云端调整库存 + 标记撤回
+  let online = false;
+  try {
+    online = (await cloudWrite(async () => {
+      const r1 = await supabase.rpc('perform_adjust', {
+        p_product_id: log.product_id,
+        p_target_stock: log.quantity_before,
+        p_operator_id: log.operator_id,
+        p_operator_name: log.operator_name,
+        p_note: noteText,
+        p_log_id: null,
+      });
+      if (r1.error) return { data: null, error: r1.error };
+      const r2 = await supabase.from('stock_logs').update({ revoked: 1 }).eq('id', logId);
+      return { data: null, error: r2.error };
+    })) !== null;
+  } catch (e) {
+    throw e instanceof Error ? e : new Error(String(e));
+  }
+
+  if (p) {
+    await tablePut('products', [asRow({ ...p, stock: log.quantity_before, version: p.version + 1, updated_at: ts })]);
+  }
+  await tablePut('stock_logs', [asRow({ ...log, revoked: 1 })]);
+  if (!online) {
+    await enqueue({
+      op: 'rpc_adjust',
+      payload: {
+        product_id: log.product_id, product_name: log.product_name,
+        target_stock: log.quantity_before,
+        operator_id: log.operator_id, operator_name: log.operator_name,
+        note: noteText, log_id: null,
+      },
+    });
+    await enqueue({ op: 'upsert', table: 'stock_logs', row_id: logId, payload: { ...log, revoked: 1 } });
+  }
+  scheduleSync(online ? 800 : 300);
 }
 
-// ---- 盘点确认撤回（v19）：回滚整次盘点调整，库存恢复至盘点前，会话恢复进行中 ----
+// ---- 盘点确认撤回：回滚整次盘点，会话恢复进行中 ----
 export async function undoInventoryConfirm(sessionId: string, logIds: string[]): Promise<void> {
   if (!logIds.length) return;
-  if (isWeb) {
-    const store = getWebStore();
-    const now = new Date().toISOString();
-    for (const id of logIds) {
-      const log = store.stockLogs.find((l) => l.id === id);
-      if (!log || log.revoked) continue;
-      const p = store.products.find((x) => x.id === log.product_id);
-      if (p) {
-        p.stock = log.quantity_before;
-        p.updated_at = now;
-        p.version += 1;
-      }
-      log.revoked = 1;
+  const [logs, products, sessions] = await Promise.all([
+    tableGet<StockLog>('stock_logs'),
+    tableGet<Product>('products'),
+    tableGet<InventorySession>('inventory_sessions'),
+  ]);
+  const session = sessions.find((s) => s.id === sessionId);
+  const ts = nowIso();
+  const targets = logs.filter((l) => logIds.includes(l.id) && !l.revoked);
+  const productMap = new Map(products.map((p) => [p.id, p]));
+
+  let online = false;
+  online = (await cloudWrite(async () => {
+    for (const log of targets) {
+      const r = await supabase.rpc('perform_adjust', {
+        p_product_id: log.product_id,
+        p_target_stock: log.quantity_before,
+        p_operator_id: log.operator_id,
+        p_operator_name: log.operator_name,
+        p_note: `[撤回] 盘点调整 ${log.product_name}`,
+        p_log_id: null,
+      });
+      if (r.error) return { data: null, error: r.error };
     }
-    const session = store.inventorySessions.find((s) => s.id === sessionId);
-    if (session) { session.status = 'active'; session.completed_at = null; }
-    return;
+    const r1 = await supabase.from('stock_logs').update({ revoked: 1 }).in('id', logIds);
+    if (r1.error) return { data: null, error: r1.error };
+    const r2 = await supabase.from('inventory_sessions')
+      .update({ status: 'active', completed_at: null }).eq('id', sessionId);
+    return { data: null, error: r2.error };
+  })) !== null;
+
+  for (const log of targets) {
+    const p = productMap.get(log.product_id);
+    if (p) {
+      await tablePut('products', [asRow({ ...p, stock: log.quantity_before, version: p.version + 1, updated_at: ts })]);
+    }
+    await tablePut('stock_logs', [asRow({ ...log, revoked: 1 })]);
+    if (!online) {
+      await enqueue({
+        op: 'rpc_adjust',
+        payload: {
+          product_id: log.product_id, product_name: log.product_name,
+          target_stock: log.quantity_before,
+          operator_id: log.operator_id, operator_name: log.operator_name,
+          note: `[撤回] 盘点调整 ${log.product_name}`, log_id: null,
+        },
+      });
+      await enqueue({ op: 'upsert', table: 'stock_logs', row_id: log.id, payload: { ...log, revoked: 1 } });
+    }
   }
-  const db = await dbReady!;
-  const placeholders = logIds.map(() => '?').join(',');
-  await db.withTransactionAsync(async () => {
-    const logs = await db.getAllAsync<StockLog>(
-      `SELECT * FROM stock_logs WHERE id IN (${placeholders}) AND revoked = 0`,
-      logIds
-    );
-    for (const log of logs) {
-      await db.runAsync(
-        "UPDATE products SET stock = ?, updated_at = datetime('now'), version = version + 1 WHERE id = ?",
-        [log.quantity_before, log.product_id]
-      );
+  if (session) {
+    const next: InventorySession = { ...session, status: 'active', completed_at: null };
+    await tablePut('inventory_sessions', [asRow(next)]);
+    if (!online) {
+      await enqueue({ op: 'upsert', table: 'inventory_sessions', row_id: session.id, payload: { ...next } });
     }
-    await db.runAsync(`UPDATE stock_logs SET revoked = 1 WHERE id IN (${placeholders})`, logIds);
-    await db.runAsync(
-      "UPDATE inventory_sessions SET status = 'active', completed_at = NULL WHERE id = ?",
-      [sessionId]
-    );
-  });
+  }
+  scheduleSync(online ? 800 : 300);
 }
 
 // ---- 操作日志 ----
@@ -625,90 +517,43 @@ export interface LogFilter {
 }
 
 export async function getStockLogs(filter?: LogFilter): Promise<StockLog[]> {
-  if (isWeb) {
-    const store = getWebStore();
-    let list = [...store.stockLogs];
-    if (filter?.types && filter.types.length > 0) list = list.filter((l) => filter.types!.includes(l.type));
-    if (filter?.startDate) list = list.filter((l) => l.created_at >= `${filter.startDate} 00:00:00`);
-    if (filter?.endDate) list = list.filter((l) => l.created_at <= `${filter.endDate} 23:59:59`);
-    list.sort((a, b) => b.created_at.localeCompare(a.created_at));
-    const limit = filter?.limit ?? 50;
-    const offset = filter?.offset ?? 0;
-    return list.slice(offset, offset + limit);
-  }
-  const db = await dbReady!;
-  let query = 'SELECT * FROM stock_logs WHERE 1=1';
-  const params: (string | number)[] = [];
-
-  if (filter?.types && filter.types.length > 0) {
-    query += ` AND type IN (${filter.types.map(() => '?').join(',')})`;
-    params.push(...filter.types);
-  }
-  if (filter?.startDate) {
-    query += ' AND created_at >= ?';
-    params.push(`${filter.startDate} 00:00:00`);
-  }
-  if (filter?.endDate) {
-    query += ' AND created_at <= ?';
-    params.push(`${filter.endDate} 23:59:59`);
-  }
-
-  query += ' ORDER BY created_at DESC';
+  const logs = await tableGet<StockLog>('stock_logs');
+  let res = logs;
+  if (filter?.types && filter.types.length > 0) res = res.filter((l) => filter.types!.includes(l.type));
+  if (filter?.startDate) res = res.filter((l) => l.created_at.slice(0, 10) >= filter.startDate!);
+  if (filter?.endDate) res = res.filter((l) => l.created_at.slice(0, 10) <= filter.endDate!);
+  res = [...res].sort((a, b) => b.created_at.localeCompare(a.created_at));
   const limit = filter?.limit ?? 50;
   const offset = filter?.offset ?? 0;
-  query += ' LIMIT ? OFFSET ?';
-  params.push(limit, offset);
-
-  return db.getAllAsync<StockLog>(query, params);
+  return res.slice(offset, offset + limit);
 }
 
 // ---- 仪表盘统计 ----
 export async function getDashboardStats(): Promise<DashboardStats> {
-  if (isWeb) {
-    const store = getWebStore();
-    const active = store.products.filter((p) => !p.is_deleted);
-    const sevenDaysAgo = new Date(Date.now() - 86400000 * 7).toISOString();
-    const recentLogs = store.stockLogs
-      .filter((l) => l.created_at >= sevenDaysAgo)
-      .sort((a, b) => b.created_at.localeCompare(a.created_at))
-      .slice(0, 20);
-    return {
-      totalProducts: active.length,
-      zeroStockCount: active.filter((p) => p.stock <= 0).length,
-      warningCount: active.filter((p) => p.stock > 0 && p.warning_threshold > 0 && p.stock <= p.warning_threshold).length,
-      recentLogs,
-    };
-  }
-  const db = await dbReady!;
-  const [totalRow, zeroRow, warningRow, recentLogs] = await Promise.all([
-    db.getFirstAsync<{ c: number }>('SELECT COUNT(*) as c FROM products WHERE is_deleted = 0'),
-    db.getFirstAsync<{ c: number }>('SELECT COUNT(*) as c FROM products WHERE is_deleted = 0 AND stock <= 0'),
-    db.getFirstAsync<{ c: number }>(
-      'SELECT COUNT(*) as c FROM products WHERE is_deleted = 0 AND stock > 0 AND warning_threshold > 0 AND stock <= warning_threshold'
-    ),
-    db.getAllAsync<StockLog>(
-      "SELECT * FROM stock_logs WHERE created_at >= datetime('now', '-7 days') ORDER BY created_at DESC LIMIT 20"
-    ),
+  const [products, logs] = await Promise.all([
+    tableGet<Product>('products'),
+    tableGet<StockLog>('stock_logs'),
   ]);
+  const active = products.filter((p) => !p.is_deleted);
+  const sevenDaysAgo = new Date(Date.now() - 86400000 * 7).toISOString();
+  const recentLogs = logs
+    .filter((l) => l.created_at >= sevenDaysAgo)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, 20);
   return {
-    totalProducts: totalRow?.c ?? 0,
-    zeroStockCount: zeroRow?.c ?? 0,
-    warningCount: warningRow?.c ?? 0,
+    totalProducts: active.length,
+    zeroStockCount: active.filter((p) => p.stock <= 0).length,
+    warningCount: active.filter((p) => p.stock > 0 && p.warning_threshold > 0 && p.stock <= p.warning_threshold).length,
     recentLogs,
   };
 }
 
 // ---- 盘点 ----
 export async function getActiveInventorySession(): Promise<InventorySession | null> {
-  if (isWeb) {
-    return getWebStore().inventorySessions
-      .filter((s) => s.status === 'active')
-      .sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
-  }
-  const db = await dbReady!;
-  return db.getFirstAsync<InventorySession>(
-    "SELECT * FROM inventory_sessions WHERE status = 'active' ORDER BY created_at DESC LIMIT 1"
-  ) ?? null;
+  const sessions = await tableGet<InventorySession>('inventory_sessions');
+  return sessions
+    .filter((s) => s.status === 'active')
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
 }
 
 export async function createInventorySession(data: {
@@ -718,79 +563,63 @@ export async function createInventorySession(data: {
   created_by: string;
   created_by_name: string;
 }): Promise<string> {
-  if (isWeb) {
-    const store = getWebStore();
-    const id = genId();
-    const now = new Date().toISOString();
-    let products = store.products.filter((p) => !p.is_deleted);
-    if (data.scope_type === 'category' && data.category_id) {
-      products = products.filter((p) => p.category_id === data.category_id);
-    }
-    products.sort((a, b) => a.name.localeCompare(b.name));
-    store.inventorySessions.push({
-      id, scope_type: data.scope_type, category_id: data.category_id ?? null,
-      category_name: data.category_name ?? null, status: 'active', created_at: now,
-      completed_at: null, created_by: data.created_by, created_by_name: data.created_by_name,
-    });
-    for (const p of products) {
-      store.inventoryItems.push({
-        id: genId(), session_id: id, product_id: p.id, product_name: p.name,
-        product_code: p.code, book_stock: p.stock, actual_stock: null, difference: null,
-        reason: null, note: null, status: 'pending', updated_at: now,
-      });
-    }
-    return id;
-  }
-  const db = await dbReady!;
-  const id = genId();
-
-  let pQuery = 'SELECT * FROM products WHERE is_deleted = 0';
-  const pParams: string[] = [];
+  const products = await tableGet<Product>('products');
+  let scoped = products.filter((p) => !p.is_deleted);
   if (data.scope_type === 'category' && data.category_id) {
-    pQuery += ' AND category_id = ?';
-    pParams.push(data.category_id);
+    scoped = scoped.filter((p) => p.category_id === data.category_id);
   }
-  pQuery += ' ORDER BY name';
-  const products = await db.getAllAsync<Product>(pQuery, pParams);
+  scoped = [...scoped].sort((a, b) => a.name.localeCompare(b.name));
 
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
-      `INSERT INTO inventory_sessions (id, scope_type, category_id, category_name, created_by, created_by_name)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [id, data.scope_type, data.category_id ?? null, data.category_name ?? null,
-       data.created_by, data.created_by_name]
-    );
-    for (const p of products) {
-      await db.runAsync(
-        `INSERT INTO inventory_items (id, session_id, product_id, product_name, product_code, book_stock)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [genId(), id, p.id, p.name, p.code, p.stock]
-      );
+  const id = genId();
+  const ts = nowIso();
+  const session: InventorySession = {
+    id, scope_type: data.scope_type,
+    category_id: data.category_id ?? null,
+    category_name: data.category_name ?? null,
+    status: 'active', created_at: ts, completed_at: null,
+    created_by: data.created_by, created_by_name: data.created_by_name,
+  };
+  const items: InventoryItem[] = scoped.map((p) => ({
+    id: genId(), session_id: id, product_id: p.id, product_name: p.name,
+    product_code: p.code, book_stock: p.stock, actual_stock: null, difference: null,
+    reason: null, note: null, status: 'pending', updated_at: ts,
+  }));
+
+  const done = await cloudWrite(async () => {
+    const r1 = await supabase.from('inventory_sessions').insert(session);
+    if (r1.error) return { data: null, error: r1.error };
+    for (let i = 0; i < items.length; i += 200) {
+      const r2 = await supabase.from('inventory_items').insert(items.slice(i, i + 200));
+      if (r2.error) return { data: null, error: r2.error };
     }
+    return { data: true, error: null };
   });
 
+  await tablePut('inventory_sessions', [asRow(session)]);
+  if (items.length) await tablePut('inventory_items', items.map(asRow));
+  if (!done) {
+    await enqueue({ op: 'upsert', table: 'inventory_sessions', row_id: id, payload: { ...session } });
+    if (items.length) {
+      await enqueue({
+        op: 'upsert_batch', table: 'inventory_items',
+        payload: { rows: items.map((i) => ({ ...i })) },
+      });
+    }
+  }
+  scheduleSync();
   return id;
 }
 
 export async function getInventorySession(id: string): Promise<InventorySession | null> {
-  if (isWeb) return getWebStore().inventorySessions.find((s) => s.id === id) ?? null;
-  const db = await dbReady!;
-  return db.getFirstAsync<InventorySession>(
-    'SELECT * FROM inventory_sessions WHERE id = ?', [id]
-  ) ?? null;
+  const sessions = await tableGet<InventorySession>('inventory_sessions');
+  return sessions.find((s) => s.id === id) ?? null;
 }
 
 export async function getInventoryItems(sessionId: string): Promise<InventoryItem[]> {
-  if (isWeb) {
-    return getWebStore().inventoryItems
-      .filter((i) => i.session_id === sessionId)
-      .sort((a, b) => a.product_name.localeCompare(b.product_name));
-  }
-  const db = await dbReady!;
-  return db.getAllAsync<InventoryItem>(
-    'SELECT * FROM inventory_items WHERE session_id = ? ORDER BY product_name',
-    [sessionId]
-  );
+  const items = await tableGet<InventoryItem>('inventory_items');
+  return items
+    .filter((i) => i.session_id === sessionId)
+    .sort((a, b) => a.product_name.localeCompare(b.product_name));
 }
 
 export async function updateInventoryItem(
@@ -799,29 +628,31 @@ export async function updateInventoryItem(
   reason?: string,
   note?: string
 ): Promise<void> {
-  if (isWeb) {
-    const store = getWebStore();
-    const item = store.inventoryItems.find((i) => i.id === itemId);
-    if (!item) return;
-    item.actual_stock = actualStock;
-    item.difference = actualStock - item.book_stock;
-    item.reason = reason ?? null;
-    item.note = note ?? null;
-    item.status = 'completed';
-    item.updated_at = new Date().toISOString();
-    return;
-  }
-  const db = await dbReady!;
-  const item = await db.getFirstAsync<InventoryItem>(
-    'SELECT * FROM inventory_items WHERE id = ?', [itemId]
-  );
+  const items = await tableGet<InventoryItem>('inventory_items');
+  const item = items.find((i) => i.id === itemId);
   if (!item) return;
-  const diff = actualStock - item.book_stock;
-  await db.runAsync(
-    `UPDATE inventory_items SET actual_stock = ?, difference = ?, reason = ?, note = ?,
-     status = 'completed', updated_at = datetime('now') WHERE id = ?`,
-    [actualStock, diff, reason ?? null, note ?? null, itemId]
-  );
+  const next: InventoryItem = {
+    ...item,
+    actual_stock: actualStock,
+    difference: actualStock - item.book_stock,
+    reason: reason ?? null,
+    note: note ?? null,
+    status: 'completed',
+    updated_at: nowIso(),
+  };
+  const done = await cloudWrite(async () => {
+    const { error } = await supabase.from('inventory_items').update({
+      actual_stock: next.actual_stock,
+      difference: next.difference,
+      reason: next.reason,
+      note: next.note,
+      status: 'completed',
+      updated_at: next.updated_at,
+    }).eq('id', itemId);
+    return { data: true, error };
+  });
+  await tablePut('inventory_items', [asRow(next)]);
+  if (!done) await enqueue({ op: 'upsert', table: 'inventory_items', row_id: itemId, payload: { ...next } });
 }
 
 export async function confirmInventorySession(
@@ -829,106 +660,122 @@ export async function confirmInventorySession(
   operatorId: string,
   operatorName: string
 ): Promise<string[]> {
-  if (isWeb) {
-    const store = getWebStore();
-    const items = store.inventoryItems.filter((i) => i.session_id === sessionId && i.actual_stock !== null);
-    const now = new Date().toISOString();
-    const logIds: string[] = [];
-    for (const item of items) {
-      if (item.actual_stock !== null) {
-        const diff = item.actual_stock - item.book_stock;
-        if (diff !== 0) {
-          const p = store.products.find((x) => x.id === item.product_id);
-          if (p) { p.stock = item.actual_stock; p.updated_at = now; p.version += 1; }
-        }
-        const noteText = item.reason
-          ? `[盘点] ${item.reason}${item.note ? '：' + item.note : ''}`
-          : '[盘点]';
-        const logId = genId();
-        logIds.push(logId);
-        store.stockLogs.push({
-          id: logId, product_id: item.product_id, product_name: item.product_name, type: 'inventory',
-          quantity_before: item.book_stock, quantity_after: item.actual_stock, quantity_change: diff,
-          operator_id: operatorId, operator_name: operatorName, note: noteText, note_type: null,
-          source: 'inventory', revoked: 0, created_at: now,
+  const [items, products, sessions] = await Promise.all([
+    tableGet<InventoryItem>('inventory_items'),
+    tableGet<Product>('products'),
+    tableGet<InventorySession>('inventory_sessions'),
+  ]);
+  const session = sessions.find((s) => s.id === sessionId);
+  const targets = items.filter((i) => i.session_id === sessionId && i.actual_stock !== null);
+  const ts = nowIso();
+  const logIds: string[] = [];
+  const productMap = new Map(products.map((p) => [p.id, p]));
+
+  // 逐项生成调整（diff ≠ 0 时改库存），日志由 perform_adjust 写入云端
+  const plans = targets.map((item) => {
+    const diff = (item.actual_stock ?? 0) - item.book_stock;
+    const noteText = item.reason
+      ? `[盘点] ${item.reason}${item.note ? '：' + item.note : ''}`
+      : '[盘点]';
+    const logId = genId();
+    logIds.push(logId);
+    return { item, diff, noteText, logId };
+  });
+
+  let online = false;
+  online = (await cloudWrite(async () => {
+    for (const { item, diff, noteText, logId } of plans) {
+      if (diff !== 0) {
+        const r = await supabase.rpc('perform_adjust', {
+          p_product_id: item.product_id,
+          p_target_stock: item.actual_stock,
+          p_operator_id: operatorId,
+          p_operator_name: operatorName,
+          p_note: noteText,
+          p_log_id: logId,
+          p_log_type: 'inventory',
+        });
+        if (r.error) return { data: null, error: r.error };
+      } else {
+        const r = await supabase.from('stock_logs').insert({
+          id: logId, product_id: item.product_id, product_name: item.product_name,
+          type: 'inventory', quantity_before: item.book_stock, quantity_after: item.actual_stock,
+          quantity_change: 0, operator_id: operatorId, operator_name: operatorName,
+          note: noteText, source: 'rpc', revoked: 0, request_id: logId,
+        });
+        if (r.error) return { data: null, error: r.error };
+      }
+    }
+    const r2 = await supabase.from('inventory_sessions')
+      .update({ status: 'completed', completed_at: ts }).eq('id', sessionId);
+    return { data: null, error: r2.error };
+  })) !== null;
+
+  // 本地应用
+  const newLogs: Record<string, unknown>[] = [];
+  for (const { item, diff, noteText, logId } of plans) {
+    const p = productMap.get(item.product_id);
+    if (diff !== 0 && p) {
+      await tablePut('products', [{
+        ...p, stock: item.actual_stock as number, version: p.version + 1, updated_at: ts,
+      }]);
+    }
+    newLogs.push({
+      id: logId, product_id: item.product_id, product_name: item.product_name,
+      type: 'inventory', quantity_before: item.book_stock, quantity_after: item.actual_stock,
+      quantity_change: diff, operator_id: operatorId, operator_name: operatorName,
+      note: noteText, note_type: null, source: 'inventory', revoked: 0,
+      created_at: ts, request_id: logId,
+    });
+    if (!online) {
+      if (diff !== 0) {
+        await enqueue({
+          op: 'rpc_adjust',
+          payload: {
+            product_id: item.product_id, product_name: item.product_name,
+            target_stock: item.actual_stock,
+            operator_id: operatorId, operator_name: operatorName,
+            note: noteText, log_id: logId, log_type: 'inventory',
+          },
+        });
+      } else {
+        await enqueue({
+          op: 'upsert', table: 'stock_logs', row_id: logId,
+          payload: {
+            id: logId, product_id: item.product_id, product_name: item.product_name,
+            type: 'inventory', quantity_before: item.book_stock, quantity_after: item.actual_stock,
+            quantity_change: 0, operator_id: operatorId, operator_name: operatorName,
+            note: noteText, note_type: null, source: 'inventory', revoked: 0,
+            created_at: ts, request_id: logId,
+          },
         });
       }
     }
-    const session = store.inventorySessions.find((s) => s.id === sessionId);
-    if (session) { session.status = 'completed'; session.completed_at = now; }
-    return logIds;
   }
-  const db = await dbReady!;
-  const items = await db.getAllAsync<InventoryItem>(
-    "SELECT * FROM inventory_items WHERE session_id = ? AND actual_stock IS NOT NULL",
-    [sessionId]
-  );
-  const logIds: string[] = [];
-
-  await db.withTransactionAsync(async () => {
-    for (const item of items) {
-      if (item.actual_stock !== null) {
-        const diff = item.actual_stock - item.book_stock;
-        if (diff !== 0) {
-          await db.runAsync(
-            "UPDATE products SET stock = ?, updated_at = datetime('now'), version = version + 1 WHERE id = ?",
-            [item.actual_stock, item.product_id]
-          );
-        }
-        const noteText = item.reason
-          ? `[盘点] ${item.reason}${item.note ? '：' + item.note : ''}`
-          : '[盘点]';
-        const logId = genId();
-        logIds.push(logId);
-        await db.runAsync(
-          `INSERT INTO stock_logs (id, product_id, product_name, type, quantity_before, quantity_after,
-           quantity_change, operator_id, operator_name, note, source)
-           VALUES (?, ?, ?, 'inventory', ?, ?, ?, ?, ?, ?, 'inventory')`,
-          [logId, item.product_id, item.product_name, item.book_stock,
-           item.actual_stock, diff, operatorId, operatorName, noteText]
-        );
-      }
+  if (newLogs.length) await tablePut('stock_logs', newLogs.map(asRow));
+  if (session) {
+    const next: InventorySession = { ...session, status: 'completed', completed_at: ts };
+    await tablePut('inventory_sessions', [asRow(next)]);
+    if (!online) {
+      await enqueue({ op: 'upsert', table: 'inventory_sessions', row_id: session.id, payload: { ...next } });
     }
-    await db.runAsync(
-      "UPDATE inventory_sessions SET status = 'completed', completed_at = datetime('now') WHERE id = ?",
-      [sessionId]
-    );
-  });
+  }
+  scheduleSync(online ? 800 : 300);
   return logIds;
 }
 
-// ---- 同步队列 ----
+// ---- 同步队列（兼容旧接口）----
 export async function getSyncQueueCount(): Promise<number> {
-  if (isWeb) return getWebStore().syncQueue.filter((q) => q.status === 'pending').length;
-  const db = await dbReady!;
-  const row = await db.getFirstAsync<{ c: number }>(
-    "SELECT COUNT(*) as c FROM sync_queue WHERE status = 'pending'"
-  );
-  return row?.c ?? 0;
+  return queueCount();
 }
 
-export async function addToSyncQueue(item: {
+export async function addToSyncQueue(_item: {
   operation_type: string;
   entity_type: string;
   entity_id: string;
   payload: object;
 }): Promise<void> {
-  if (isWeb) {
-    const store = getWebStore();
-    if (store.syncQueue.filter((q) => q.status === 'pending').length >= 500) throw new Error('离线操作过多，请连接网络同步后继续使用');
-    store.syncQueue.push({ id: genId(), status: 'pending' });
-    return;
-  }
-  const db = await dbReady!;
-  const cnt = await db.getFirstAsync<{ c: number }>(
-    "SELECT COUNT(*) as c FROM sync_queue WHERE status = 'pending'"
-  );
-  if (cnt && cnt.c >= 500) throw new Error('离线操作过多，请连接网络同步后继续使用');
-  await db.runAsync(
-    `INSERT INTO sync_queue (id, operation_type, entity_type, entity_id, payload, local_timestamp)
-     VALUES (?, ?, ?, ?, ?, datetime('now'))`,
-    [genId(), item.operation_type, item.entity_type, item.entity_id, JSON.stringify(item.payload)]
-  );
+  void _item; // 写操作已由各函数自动入队
 }
 
 // ---- 批量导入 ----
@@ -976,43 +823,29 @@ export interface BackupData {
   };
 }
 
-/** 导出全量数据为 JSON 字符串 */
+/** 导出全量数据为 JSON 字符串（读本地缓存，离线可用） */
 export async function exportAllData(): Promise<string> {
-  if (isWeb) {
-    // Web 内存数据
-    const store = getWebStore();
-    const backup: BackupData = {
-      version: 1,
-      app: '仓管助手',
-      exported_at: new Date().toISOString(),
-      data: {
-        categories: store.categories,
-        products: store.products,
-        stock_logs: store.stockLogs ?? [],
-        purchase_list: store.purchaseList ?? [],
-      },
-    };
-    return JSON.stringify(backup, null, 2);
-  }
-
-  const db = await dbReady!;
   const [categories, products, stock_logs, purchase_list] = await Promise.all([
-    db.getAllAsync('SELECT * FROM categories'),
-    db.getAllAsync('SELECT * FROM products'),
-    db.getAllAsync('SELECT * FROM stock_logs ORDER BY created_at DESC LIMIT 5000'),
-    db.getAllAsync('SELECT * FROM purchase_list').catch(() => []),
+    tableGet('categories'),
+    tableGet('products'),
+    tableGet('stock_logs'),
+    tableGet('purchase_list'),
   ]);
-
   const backup: BackupData = {
     version: 1,
     app: '仓管助手',
-    exported_at: new Date().toISOString(),
-    data: { categories, products, stock_logs, purchase_list },
+    exported_at: nowIso(),
+    data: {
+      categories: (categories.slice(0, 5000) as unknown[]) ?? [],
+      products: (products.slice(0, 5000) as unknown[]) ?? [],
+      stock_logs: (stock_logs.slice(0, 5000) as unknown[]) ?? [],
+      purchase_list: (purchase_list as unknown[]) ?? [],
+    },
   };
   return JSON.stringify(backup, null, 2);
 }
 
-/** 从 JSON 字符串恢复数据（清空现有数据后重新导入） */
+/** 从备份恢复：写入云端并刷新本地（需要联网 + 管理员权限） */
 export async function importAllData(json: string): Promise<{ categories: number; products: number; logs: number }> {
   let backup: BackupData;
   try {
@@ -1023,6 +856,8 @@ export async function importAllData(json: string): Promise<{ categories: number;
   if (!backup.version || !backup.data) {
     throw new Error('备份文件缺少必要字段，请确认来源正确');
   }
+  if (!(await isOnlineNow())) throw new Error('恢复备份需要网络连接，请联网后重试');
+  if ((await queueCount()) > 0) throw new Error('存在待同步的离线操作，请等待同步完成后再恢复备份');
 
   const { categories = [], products = [], stock_logs = [] } = backup.data as {
     categories: Record<string, unknown>[];
@@ -1030,87 +865,70 @@ export async function importAllData(json: string): Promise<{ categories: number;
     stock_logs: Record<string, unknown>[];
   };
 
-  if (isWeb) {
-    const store = getWebStore();
-    store.categories = categories as unknown as Category[];
-    store.products = products as unknown as Product[];
-    store.purchaseList = (backup.data.purchase_list ?? []) as unknown as WebStore['purchaseList'];
-    return { categories: categories.length, products: products.length, logs: stock_logs.length };
+  // 清空云端（需管理员权限）
+  const tables: TableName[] = ['inventory_items', 'inventory_sessions', 'stock_logs', 'products', 'categories', 'purchase_list'];
+  for (const t of tables) {
+    const { error } = await supabase.from(t).delete().neq('id', '');
+    if (error) throw new Error(`清空云端数据失败（需要管理员权限）：${translateError(error.message)}`);
   }
 
-  const db = await dbReady!;
-  await db.withTransactionAsync(async () => {
-    // 按外键顺序清空
-    await db.execAsync(
-      'DELETE FROM inventory_items; DELETE FROM inventory_sessions; DELETE FROM stock_logs; DELETE FROM products; DELETE FROM categories;'
-    );
+  const insertAll = async (table: TableName, rows: Record<string, unknown>[]) => {
+    for (let i = 0; i < rows.length; i += 200) {
+      const { error } = await supabase.from(table).insert(rows.slice(i, i + 200));
+      if (error) throw new Error(`恢复 ${table} 失败：${translateError(error.message)}`);
+    }
+  };
 
-    for (const c of categories) {
-      await db.runAsync(
-        'INSERT OR IGNORE INTO categories (id, name, created_at, is_deleted) VALUES (?, ?, ?, ?)',
-        [String(c.id), String(c.name), String(c.created_at ?? new Date().toISOString()), Number(c.is_deleted ?? 0)]
-      );
-    }
-    for (const p of products) {
-      await db.runAsync(
-        `INSERT OR IGNORE INTO products
-          (id, name, code, category_id, category_name, stock, warning_threshold, unit, image_url,
-           is_deleted, deleted_at, version, created_at, updated_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-        [
-          String(p.id), String(p.name), String(p.code),
-          p.category_id ? String(p.category_id) : null,
-          p.category_name ? String(p.category_name) : null,
-          Number(p.stock ?? 0), Number(p.warning_threshold ?? 0),
-          String(p.unit ?? '件'), p.image_url ? String(p.image_url) : null,
-          Number(p.is_deleted ?? 0), p.deleted_at ? String(p.deleted_at) : null,
-          Number(p.version ?? 1),
-          String(p.created_at ?? new Date().toISOString()),
-          String(p.updated_at ?? new Date().toISOString()),
-        ]
-      );
-    }
-    for (const l of stock_logs) {
-      await db.runAsync(
-        `INSERT OR IGNORE INTO stock_logs
-          (id, product_id, product_name, type, quantity_before, quantity_after, quantity_change,
-           operator_id, operator_name, note, note_type, source, created_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-        [
-          String(l.id), String(l.product_id), String(l.product_name), String(l.type),
-          Number(l.quantity_before), Number(l.quantity_after), Number(l.quantity_change),
-          l.operator_id ? String(l.operator_id) : null,
-          l.operator_name ? String(l.operator_name) : null,
-          l.note ? String(l.note) : null,
-          l.note_type ? String(l.note_type) : null,
-          String(l.source ?? 'manual'),
-          String(l.created_at ?? new Date().toISOString()),
-        ]
-      );
-    }
-    // 恢复待采购清单（v19）
-    const purchaseList = (backup.data.purchase_list ?? []) as Record<string, unknown>[];
-    await db.execAsync('DELETE FROM purchase_list;');
-    for (const item of purchaseList) {
-      await db.runAsync(
-        `INSERT OR REPLACE INTO purchase_list
-          (id, product_id, product_name, product_code, unit, suggest_qty, stock, warning_threshold, status, created_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?)`,
-        [
-          String(item.id), String(item.product_id), String(item.product_name),
-          item.product_code ? String(item.product_code) : null,
-          item.unit ? String(item.unit) : null,
-          Number(item.suggest_qty ?? 0), Number(item.stock ?? 0), Number(item.warning_threshold ?? 0),
-          String(item.status ?? 'pending'), String(item.created_at ?? new Date().toISOString()),
-        ]
-      );
-    }
-  });
+  await insertAll('categories', categories.map((c) => ({
+    id: String(c.id), name: String(c.name),
+    created_at: String(c.created_at ?? nowIso()),
+    is_deleted: Number(c.is_deleted ?? 0),
+  })));
+  await insertAll('products', products.map((p) => ({
+    id: String(p.id), name: String(p.name), code: String(p.code),
+    category_id: p.category_id ? String(p.category_id) : null,
+    category_name: p.category_name ? String(p.category_name) : null,
+    stock: Number(p.stock ?? 0), warning_threshold: Number(p.warning_threshold ?? 0),
+    unit: String(p.unit ?? '件'),
+    image_url: p.image_url ? String(p.image_url) : null,
+    unit_price: p.unit_price != null ? Number(p.unit_price) : null,
+    is_deleted: Number(p.is_deleted ?? 0),
+    deleted_at: p.deleted_at ? String(p.deleted_at) : null,
+    version: Number(p.version ?? 1),
+    created_at: String(p.created_at ?? nowIso()),
+    updated_at: String(p.updated_at ?? nowIso()),
+  })));
+  await insertAll('stock_logs', stock_logs.map((l) => ({
+    id: String(l.id), product_id: String(l.product_id), product_name: String(l.product_name),
+    type: String(l.type),
+    quantity_before: Number(l.quantity_before), quantity_after: Number(l.quantity_after),
+    quantity_change: Number(l.quantity_change),
+    operator_id: l.operator_id ? String(l.operator_id) : null,
+    operator_name: l.operator_name ? String(l.operator_name) : null,
+    note: l.note ? String(l.note) : null,
+    note_type: l.note_type ? String(l.note_type) : null,
+    source: String(l.source ?? 'manual'),
+    revoked: Number(l.revoked ?? 0),
+    created_at: String(l.created_at ?? nowIso()),
+  })));
+  const purchaseList = (backup.data.purchase_list ?? []) as Record<string, unknown>[];
+  await insertAll('purchase_list', purchaseList.map((item) => ({
+    id: String(item.id), product_id: String(item.product_id),
+    product_name: String(item.product_name),
+    product_code: item.product_code ? String(item.product_code) : null,
+    unit: item.unit ? String(item.unit) : null,
+    suggest_qty: Number(item.suggest_qty ?? 0), stock: Number(item.stock ?? 0),
+    warning_threshold: Number(item.warning_threshold ?? 0),
+    status: String(item.status ?? 'pending'),
+    created_at: String(item.created_at ?? nowIso()),
+  })));
 
+  // 拉取刷新本地缓存
+  await pull();
   return { categories: categories.length, products: products.length, logs: stock_logs.length };
 }
 
-// ---- 待采购清单（v19 补货建议模块） ----
+// ---- 待采购清单（补货建议模块）----
 
 export interface PurchaseItem {
   id: string;
@@ -1127,115 +945,111 @@ export interface PurchaseItem {
 
 /** 获取待采购清单（pending 优先，其余按创建时间倒序） */
 export async function getPurchaseList(): Promise<PurchaseItem[]> {
-  if (isWeb) {
-    return [...getWebStore().purchaseList].sort((a, b) => {
-      if (a.status !== b.status) return a.status === 'pending' ? -1 : 1;
-      return b.created_at.localeCompare(a.created_at);
-    });
-  }
-  const db = await dbReady!;
-  return db.getAllAsync<PurchaseItem>(
-    "SELECT * FROM purchase_list ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, created_at DESC"
-  );
+  const list = await tableGet<PurchaseItem>('purchase_list');
+  return list.sort((a, b) => {
+    if (a.status !== b.status) return a.status === 'pending' ? -1 : 1;
+    return b.created_at.localeCompare(a.created_at);
+  });
 }
 
 /** 批量加入待采购清单（同商品覆盖建议数量，不重复插入） */
 export async function addPurchaseItems(items: Omit<PurchaseItem, 'id' | 'created_at' | 'status'>[]): Promise<number> {
   if (!items.length) return 0;
-  if (isWeb) {
-    const store = getWebStore();
-    let added = 0;
-    for (const it of items) {
-      const exist = store.purchaseList.find((x) => x.product_id === it.product_id && x.status === 'pending');
-      if (exist) {
-        exist.suggest_qty = it.suggest_qty;
-        exist.stock = it.stock;
-        exist.warning_threshold = it.warning_threshold;
-      } else {
-        store.purchaseList.push({
-          id: genId(), status: 'pending', created_at: new Date().toISOString(),
-          product_code: it.product_code, unit: it.unit,
-          product_id: it.product_id, product_name: it.product_name,
-          suggest_qty: it.suggest_qty, stock: it.stock, warning_threshold: it.warning_threshold,
-        });
-        added += 1;
-      }
-    }
-    return added;
-  }
-  const db = await dbReady!;
+  const list = await tableGet<PurchaseItem>('purchase_list');
   let added = 0;
-  await db.withTransactionAsync(async () => {
-    for (const it of items) {
-      const exist = await db.getFirstAsync<PurchaseItem>(
-        "SELECT * FROM purchase_list WHERE product_id = ? AND status = 'pending'",
-        [it.product_id]
-      );
-      if (exist) {
-        await db.runAsync(
-          'UPDATE purchase_list SET suggest_qty = ?, stock = ?, warning_threshold = ? WHERE id = ?',
-          [it.suggest_qty, it.stock, it.warning_threshold, exist.id]
-        );
-      } else {
-        await db.runAsync(
-          `INSERT INTO purchase_list (id, product_id, product_name, product_code, unit, suggest_qty, stock, warning_threshold)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-          [genId(), it.product_id, it.product_name, it.product_code, it.unit,
-           it.suggest_qty, it.stock, it.warning_threshold]
-        );
-        added += 1;
-      }
+  for (const it of items) {
+    const exist = list.find((x) => x.product_id === it.product_id && x.status === 'pending');
+    if (exist) {
+      const next: PurchaseItem = {
+        ...exist,
+        suggest_qty: it.suggest_qty, stock: it.stock, warning_threshold: it.warning_threshold,
+      };
+      const done = await cloudWrite(async () => {
+        const { error } = await supabase.from('purchase_list')
+          .update({ suggest_qty: next.suggest_qty, stock: next.stock, warning_threshold: next.warning_threshold })
+          .eq('id', exist.id);
+        return { data: true, error };
+      });
+      await tablePut('purchase_list', [asRow(next)]);
+      if (!done) await enqueue({ op: 'upsert', table: 'purchase_list', row_id: exist.id, payload: { ...next } });
+    } else {
+      const row: PurchaseItem = {
+        id: genId(), status: 'pending', created_at: nowIso(),
+        product_code: it.product_code, unit: it.unit,
+        product_id: it.product_id, product_name: it.product_name,
+        suggest_qty: it.suggest_qty, stock: it.stock, warning_threshold: it.warning_threshold,
+      };
+      const done = await cloudWrite(async () => {
+        const { error } = await supabase.from('purchase_list').insert({
+          id: row.id, product_id: row.product_id, product_name: row.product_name,
+          product_code: row.product_code, unit: row.unit,
+          suggest_qty: row.suggest_qty, stock: row.stock, warning_threshold: row.warning_threshold,
+        });
+        return { data: true, error };
+      });
+      await tablePut('purchase_list', [asRow(row)]);
+      if (!done) await enqueue({ op: 'upsert', table: 'purchase_list', row_id: row.id, payload: { ...row } });
+      added += 1;
     }
-  });
+  }
+  scheduleSync();
   return added;
 }
 
 /** 更新待采购数量 */
 export async function updatePurchaseQty(id: string, qty: number): Promise<void> {
   if (qty < 0) throw new Error('数量不能为负');
-  if (isWeb) {
-    const item = getWebStore().purchaseList.find((x) => x.id === id);
-    if (item) item.suggest_qty = qty;
-    return;
-  }
-  const db = await dbReady!;
-  await db.runAsync('UPDATE purchase_list SET suggest_qty = ? WHERE id = ?', [qty, id]);
+  const list = await tableGet<PurchaseItem>('purchase_list');
+  const item = list.find((x) => x.id === id);
+  if (!item) return;
+  const next: PurchaseItem = { ...item, suggest_qty: qty };
+  const done = await cloudWrite(async () => {
+    const { error } = await supabase.from('purchase_list').update({ suggest_qty: qty }).eq('id', id);
+    return { data: true, error };
+  });
+  await tablePut('purchase_list', [asRow(next)]);
+  if (!done) await enqueue({ op: 'upsert', table: 'purchase_list', row_id: id, payload: { ...next } });
 }
 
 /** 删除待采购条目 */
 export async function deletePurchaseItem(id: string): Promise<void> {
-  if (isWeb) {
-    const store = getWebStore();
-    store.purchaseList = store.purchaseList.filter((x) => x.id !== id);
-    return;
-  }
-  const db = await dbReady!;
-  await db.runAsync('DELETE FROM purchase_list WHERE id = ?', [id]);
+  const done = await cloudWrite(async () => {
+    const { error } = await supabase.from('purchase_list').delete().eq('id', id);
+    return { data: true, error };
+  });
+  await tableDelete('purchase_list', [id]);
+  if (!done) await enqueue({ op: 'delete', table: 'purchase_list', row_id: id, payload: {} });
+  scheduleSync();
 }
 
 /** 标记已完成采购（移出清单） */
 export async function markPurchaseDone(id: string): Promise<void> {
-  if (isWeb) {
-    const item = getWebStore().purchaseList.find((x) => x.id === id);
-    if (item) item.status = 'done';
-    return;
-  }
-  const db = await dbReady!;
-  await db.runAsync("UPDATE purchase_list SET status = 'done' WHERE id = ?", [id]);
+  const list = await tableGet<PurchaseItem>('purchase_list');
+  const item = list.find((x) => x.id === id);
+  if (!item) return;
+  const next: PurchaseItem = { ...item, status: 'done' };
+  const done = await cloudWrite(async () => {
+    const { error } = await supabase.from('purchase_list').update({ status: 'done' }).eq('id', id);
+    return { data: true, error };
+  });
+  await tablePut('purchase_list', [asRow(next)]);
+  if (!done) await enqueue({ op: 'upsert', table: 'purchase_list', row_id: id, payload: { ...next } });
 }
 
 /** 清空已完成条目 */
 export async function clearDonePurchases(): Promise<void> {
-  if (isWeb) {
-    const store = getWebStore();
-    store.purchaseList = store.purchaseList.filter((x) => x.status !== 'done');
-    return;
-  }
-  const db = await dbReady!;
-  await db.runAsync("DELETE FROM purchase_list WHERE status = 'done'");
+  const done = await cloudWrite(async () => {
+    const { error } = await supabase.from('purchase_list').delete().eq('status', 'done');
+    return { data: true, error };
+  });
+  const list = await tableGet<PurchaseItem>('purchase_list');
+  const doneIds = list.filter((x) => x.status === 'done').map((x) => x.id);
+  await tableDelete('purchase_list', doneIds);
+  if (!done) await enqueue({ op: 'purge', table: 'purchase_list', payload: { match: { status: 'done' } } });
+  scheduleSync();
 }
 
-// ---- 批量导入增强（v19）：CSV 解析 + 智能列映射 + 预校验 ----
+// ---- 批量导入增强：CSV 解析 + 智能列映射 + 预校验 ----
 
 /** CSV 支持的标准字段 */
 export const IMPORT_FIELDS = ['name', 'code', 'category', 'stock', 'threshold', 'unit', 'unit_price'] as const;

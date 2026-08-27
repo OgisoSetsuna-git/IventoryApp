@@ -1,20 +1,21 @@
-import { useCallback, useEffect, useState } from 'react';
-import {
-  View, Text, TextInput, Pressable, FlatList, RefreshControl, Animated, ScrollView,
-} from 'react-native';
 import { Image } from 'expo-image';
-import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Plus, Package, Upload, Pencil, ArrowDownCircle, ArrowUpCircle, Trash2, X, ShoppingCart, List, Grid2x2 } from 'lucide-react-native';
-import { getProducts, getCategories, softDeleteProduct } from '@/lib/database';
-import type { Product, Category } from '@/types';
-import { getStockStatus } from '@/types';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { ArrowDownCircle, ArrowUpCircle, Grid2x2, List, Package, Pencil, Plus, ShoppingCart, Trash2, Upload, X } from 'lucide-react-native';
+import { useCallback, useEffect, useState } from 'react';
+import {Animated, FlatList, Pressable, RefreshControl, ScrollView,Text, TextInput, 
+  View, 
+} from 'react-native';
+import { EmptyState } from '@/components/ui/empty-state';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { Skeleton } from '@/components/ui/skeleton';
-import { EmptyState } from '@/components/ui/empty-state';
 import { useToast } from '@/components/ui/toast';
-import { haptic } from '@/lib/haptics';
 import { useSession } from '@/ctx';
+import { getCategories, getProducts, softDeleteProduct } from '@/lib/database';
+import { haptic } from '@/lib/haptics';
+import { onSyncComplete, useSyncCompleted, useSyncStatus } from '@/lib/sync';
 import { useTheme } from '@/lib/use-theme';
+import type { Category, Product } from '@/types';
+import { getStockStatus } from '@/types';
 
 const STATUS_LABELS = [
   { key: 'all', label: '全部' },
@@ -28,8 +29,6 @@ type StatusKey = (typeof STATUS_LABELS)[number]['key'];
 const STATUS_COLOR: Record<string, string> = { normal: '#00875A', warning: '#FF8B00', zero: '#DE350B' };
 const STATUS_BG: Record<string, string> = { normal: '#E3FCEF', warning: '#FFF0B3', zero: '#FFEBE6' };
 const STATUS_LABEL_MAP: Record<string, string> = { normal: '正常', warning: '预警', zero: '缺货' };
-
-const MONO = 'Nunito_700Bold';
 
 function ProductRow({
   item,
@@ -93,8 +92,8 @@ function ProductRow({
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 12,
-        paddingVertical: 14,
-        minHeight: 72,
+        paddingVertical: 12,
+        minHeight: 76,
         backgroundColor: theme.card,
         borderLeftWidth: isZero ? 3 : 0,
         borderLeftColor: '#DE350B',
@@ -114,25 +113,28 @@ function ProductRow({
       <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
         <Text style={{ fontSize: 14, fontWeight: '600', color: theme.text }} numberOfLines={1}>{item.name}</Text>
         <Text style={{ fontSize: 11, color: theme.hint, marginTop: 2 }} numberOfLines={1}>{item.code}</Text>
+        {/* 库存状况徽标 */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6, alignSelf: 'flex-start', backgroundColor: STATUS_BG[status], borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1 }}>
           <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: STATUS_COLOR[status] }} />
           <Text style={{ fontSize: 10, fontWeight: '600', color: STATUS_COLOR[status] }}>{STATUS_LABEL_MAP[status]}</Text>
+          {item.warning_threshold > 0 && status !== 'zero' && (
+            <Text style={{ fontSize: 9, color: STATUS_COLOR[status], opacity: 0.75 }}>预警 {item.warning_threshold}</Text>
+          )}
         </View>
       </View>
-      {/* 右侧：库存 + 单价 + 库存总值 */}
+      {/* 右侧：库存（大号）+ 单价（突出）+ 预警/总值（次要） */}
       <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
-        <Text style={{ fontSize: 18, fontWeight: '800', color: stockColor, fontFamily: 'Nunito_800ExtraBold', fontVariant: ['tabular-nums'] }}>{item.stock}</Text>
-        <Text style={{ fontSize: 11, color: theme.hint }}>{item.unit}</Text>
-        <Text style={{ fontSize: 10, color: theme.faint, marginTop: 2 }}>
-          预警值 <Text style={{ fontFamily: 'Nunito_700Bold', color: theme.sub }}>{item.warning_threshold}</Text>
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
+          <Text style={{ fontSize: 22, fontWeight: '800', color: stockColor, fontFamily: 'Nunito_800ExtraBold', fontVariant: ['tabular-nums'] }}>{item.stock}</Text>
+          <Text style={{ fontSize: 11, color: theme.hint }}>{item.unit}</Text>
+        </View>
         {item.unit_price != null && (
-          <Text style={{ fontSize: 10, color: theme.green, marginTop: 3 }}>
-            ¥<Text style={{ fontFamily: 'Nunito_600SemiBold', fontVariant: ['tabular-nums'] }}>{item.unit_price % 1 === 0 ? item.unit_price : item.unit_price.toFixed(2)}</Text>/{item.unit}
+          <Text style={{ fontSize: 13, fontWeight: '700', color: theme.green, fontFamily: 'Nunito_700Bold', marginTop: 2, fontVariant: ['tabular-nums'] }}>
+            ¥{item.unit_price % 1 === 0 ? item.unit_price : item.unit_price.toFixed(2)}/{item.unit}
           </Text>
         )}
         {item.unit_price != null && item.stock > 0 && (
-          <Text style={{ fontSize: 10, color: theme.faint, marginTop: 1 }}>
+          <Text style={{ fontSize: 10, color: theme.faint, marginTop: 2 }}>
             总值 <Text style={{ fontFamily: 'Nunito_700Bold', fontVariant: ['tabular-nums'], color: '#0052CC' }}>¥{(item.unit_price * item.stock).toLocaleString('zh-CN', { maximumFractionDigits: 0 })}</Text>
           </Text>
         )}
@@ -172,6 +174,16 @@ export default function ProductsScreen() {
   const [sheetAnim] = useState(new Animated.Value(0));
   // 紧凑模式（v19：盘点核对场景，单屏 15+ 条）
   const [compactMode, setCompactMode] = useState(false);
+  // 登录后首次云端同步完成前显示骨架屏（避免"空数据"闪烁）
+  const { online } = useSyncStatus();
+  const syncDone = useSyncCompleted();
+  const [syncGaveUp, setSyncGaveUp] = useState(false);
+  useEffect(() => { if (!online) setSyncGaveUp(true); }, [online]);
+  useEffect(() => {
+    const t = setTimeout(() => setSyncGaveUp(true), 5000);
+    return () => clearTimeout(t);
+  }, []);
+  const showSkeleton = loading || (online && !syncDone && !syncGaveUp);
 
   // deep link：首页点击预警/零库存卡片跳转带 status 参数
   useEffect(() => {
@@ -189,6 +201,9 @@ export default function ProductsScreen() {
     setLoading(false);
     setRefreshing(false);
   }, []);
+
+  // 云端同步完成后自动刷新列表（登录后无需手动下拉）
+  useEffect(() => onSyncComplete(() => { void load(); }), [load]);
 
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -362,7 +377,7 @@ export default function ProductsScreen() {
           </PressableScale>
         </View>
 
-          {loading ? (
+          {showSkeleton ? (
             <FlatList
               data={[1, 2, 3, 4, 5]}
               keyExtractor={(i) => String(i)}

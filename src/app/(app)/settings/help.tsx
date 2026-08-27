@@ -1,9 +1,13 @@
-import { useState } from 'react';
-import { View, Text, ScrollView, TextInput, KeyboardAvoidingView } from 'react-native';
 import { useRouter } from 'expo-router';
-import { X, ChevronDown, MessageSquare, HelpCircle } from 'lucide-react-native';
+import { ChevronDown, HelpCircle, MessageSquare, X } from 'lucide-react-native';
+import { useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from 'react-native';
+import { supabase } from '@/client/supabase';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { useToast } from '@/components/ui/toast';
+import { useSession } from '@/ctx';
+import { translateError } from '@/lib/errors';
+import { useKeyboardHeight } from '@/lib/use-keyboard';
 import { useTheme } from '@/lib/use-theme';
 
 const FAQS = [
@@ -58,16 +62,34 @@ export default function HelpScreen() {
   const router = useRouter();
   const theme = useTheme();
   const toast = useToast();
+  const { session } = useSession();
   const [feedback, setFeedback] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const keyboardHeight = useKeyboardHeight();
 
-  const submitFeedback = () => {
-    if (!feedback.trim()) return;
-    toast.show('感谢您的反馈，我们会认真查看！', 'success');
-    setFeedback('');
+  const submitFeedback = async () => {
+    if (!feedback.trim() || submitting) return;
+    setSubmitting(true);
+    try {
+      // 写入云端 feedback 表，开发者可在 Supabase 控制台
+      // Table Editor → feedback 表中查看全部反馈
+      const { error } = await supabase.from('feedback').insert({
+        content: feedback.trim(),
+        user_id: session?.user?.id ?? null,
+        username: session?.user?.email?.replace('@miaoda.com', '') ?? null,
+      });
+      if (error) throw error;
+      toast.show('感谢您的反馈，我们会认真查看！', 'success');
+      setFeedback('');
+    } catch (e: any) {
+      toast.show('提交失败：' + translateError(e?.message ?? String(e)), 'error');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
-    <KeyboardAvoidingView behavior={process.env.EXPO_OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, backgroundColor: theme.bg }}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: theme.bg }}>
       {/* 头部 */}
       <View style={{ paddingTop: 56, paddingBottom: 16, paddingHorizontal: 16, backgroundColor: theme.card, flexDirection: 'row', alignItems: 'center', gap: 12, shadowColor: theme.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 6 }}>
         <PressableScale style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: theme.muted, alignItems: 'center', justifyContent: 'center' }} onPress={() => router.back()}>
@@ -77,7 +99,7 @@ export default function HelpScreen() {
         <Text style={{ fontSize: 20, fontWeight: '700', color: theme.text, fontFamily: 'Nunito_700Bold' }}>帮助反馈</Text>
       </View>
 
-      <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 40 }}>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 40 + (Platform.OS === 'android' ? keyboardHeight : 0) }}>
         {/* 常见问题 */}
         <View style={{ paddingHorizontal: 16, marginTop: 20 }}>
           <Text style={{ fontSize: 12, fontWeight: '700', color: theme.hint, letterSpacing: 1, marginBottom: 12 }}>常见问题</Text>
@@ -100,12 +122,15 @@ export default function HelpScreen() {
               onChangeText={setFeedback}
               multiline
             />
+            <Text style={{ fontSize: 11, color: theme.hint, marginTop: 8, lineHeight: 16 }}>
+              提交后开发者可在管理后台（Supabase 数据表 feedback）中查看，感谢支持！
+            </Text>
             <PressableScale
-              style={{ marginTop: 12, backgroundColor: feedback.trim() ? '#0052CC' : '#E4E7EC', paddingVertical: 13, borderRadius: 12, alignItems: 'center' }}
+              style={{ marginTop: 12, backgroundColor: feedback.trim() ? '#0052CC' : '#E4E7EC', paddingVertical: 13, borderRadius: 12, alignItems: 'center', opacity: submitting ? 0.6 : 1 }}
               onPress={submitFeedback}
-              disabled={!feedback.trim()}
+              disabled={!feedback.trim() || submitting}
             >
-              <Text style={{ color: feedback.trim() ? '#fff' : '#97A0AF', fontWeight: '700', fontSize: 15, fontFamily: 'Nunito_700Bold' }}>提交反馈</Text>
+              <Text style={{ color: feedback.trim() ? '#fff' : '#97A0AF', fontWeight: '700', fontSize: 15, fontFamily: 'Nunito_700Bold' }}>{submitting ? '提交中...' : '提交反馈'}</Text>
             </PressableScale>
           </View>
         </View>

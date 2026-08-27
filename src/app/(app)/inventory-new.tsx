@@ -1,18 +1,18 @@
-import { useState, useCallback } from 'react';
-import {
-  View, Text, Pressable, ScrollView, ActivityIndicator,
-} from 'react-native';
-import { useRouter, useFocusEffect } from 'expo-router';
-import { X, ClipboardList, AlertTriangle, Layers, Tag, Check } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useSession } from '@/ctx';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { AlertTriangle, Check, ClipboardList, Layers, Tag, X } from 'lucide-react-native';
+import { useCallback, useState } from 'react';
+import {ActivityIndicator,ScrollView, Text, 
+  View, 
+} from 'react-native';
 import { supabase } from '@/client/supabase';
-import {
-  getCategories, getProducts, getActiveInventorySession, createInventorySession,
-} from '@/lib/database';
-import type { Category } from '@/types';
 import { PressableScale } from '@/components/ui/pressable-scale';
+import { useSession } from '@/ctx';
+import {createInventorySession,getActiveInventorySession, 
+  getCategories, getProducts, 
+} from '@/lib/database';
 import { useTheme } from '@/lib/use-theme';
+import type { Category } from '@/types';
 
 export default function InventoryNewScreen() {
   const router = useRouter();
@@ -70,7 +70,7 @@ export default function InventoryNewScreen() {
         created_by_name: name,
       });
       router.replace(`/(app)/inventory-check?id=${id}` as any);
-    } catch (e: any) {
+    } catch {
       // ignore
     } finally {
       setCreating(false);

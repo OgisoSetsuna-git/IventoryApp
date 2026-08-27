@@ -1,6 +1,6 @@
-import { View, Text, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { X } from 'lucide-react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { useTheme } from '@/lib/use-theme';
 

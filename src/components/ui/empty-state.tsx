@@ -1,5 +1,5 @@
-import { View, Text } from 'react-native';
 import type { LucideIcon } from 'lucide-react-native';
+import { Text, View } from 'react-native';
 import { PressableScale } from './pressable-scale';
 
 interface Props {

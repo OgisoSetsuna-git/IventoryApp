@@ -64,6 +64,7 @@
     "expo-sqlite": "~55.0.19",
     "expo-status-bar": "~55.0.4",
     "expo-system-ui": "~55.0.21",
+    "expo-torch": "^0.6.0",
     "expo-updates": "~55.0.28",
     "lucide-react-native": "^1.11.0",
     "miaoda-expo-devkit": "0.1.1-beta.99",

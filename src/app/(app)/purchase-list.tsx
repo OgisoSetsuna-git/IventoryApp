@@ -1,13 +1,8 @@
-import { useState, useCallback } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, TextInput } from 'react-native';
-import { useRouter, useFocusEffect } from 'expo-router';
-import { X, Trash2, Check, ShoppingCart, Minus, Plus } from 'lucide-react-native';
-import {
-  getPurchaseList, updatePurchaseQty, deletePurchaseItem, markPurchaseDone, clearDonePurchases,
-} from '@/lib/database';
-import type { PurchaseItem } from '@/lib/database';
-import { PressableScale } from '@/components/ui/pressable-scale';
-import { EmptyState } from '@/components/ui/empty-state';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { Check, Minus, Plus, ShoppingCart, Trash2, X } from 'lucide-react-native';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,7 +13,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { EmptyState } from '@/components/ui/empty-state';
+import { PressableScale } from '@/components/ui/pressable-scale';
 import { useToast } from '@/components/ui/toast';
+import type { PurchaseItem } from '@/lib/database';
+import {
+  clearDonePurchases, deletePurchaseItem,
+  getPurchaseList, markPurchaseDone, updatePurchaseQty,
+} from '@/lib/database';
 import { haptic } from '@/lib/haptics';
 import { useTheme } from '@/lib/use-theme';
 
@@ -34,6 +36,7 @@ function formatTime(s: string): string {
 export default function PurchaseListScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const toast = useToast();
   const [loading, setLoading] = useState(true);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
@@ -138,8 +141,8 @@ export default function PurchaseListScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {/* 顶栏 */}
-      <View style={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      {/* 顶栏（适配刘海屏安全区） */}
+      <View style={{ paddingHorizontal: 16, paddingTop: insets.top + 8, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <PressableScale style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: theme.muted, alignItems: 'center', justifyContent: 'center' }} onPress={() => router.back()}>
           <X size={18} color={theme.text} />
         </PressableScale>

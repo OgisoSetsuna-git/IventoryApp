@@ -1,8 +1,10 @@
+import { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
-import { Session } from '@supabase/supabase-js';
 
 import { supabase } from '@/client/supabase';
+import { resetLocal } from '@/lib/local';
+import { initSyncEngine, scheduleSync } from '@/lib/sync';
 
 export type UserProfile = {
   id: string;
@@ -48,18 +50,31 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [session?.user?.id, fetchProfile]);
 
   useEffect(() => {
+    // 同步引擎：网络恢复 / App 回前台时自动冲刷离线队列并拉取云端数据
+    initSyncEngine();
+
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setIsLoading(false);
-      if (session?.user?.id) void fetchProfile(session.user.id);
+      if (session?.user?.id) {
+        void fetchProfile(session.user.id);
+        scheduleSync(100);
+      }
     });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_, session) => {
       setSession(session);
-      if (session?.user?.id) void fetchProfile(session.user.id);
-      else setProfile(null);
+      if (session?.user?.id) {
+        void fetchProfile(session.user.id);
+        // 登录/注册成功：立即同步一次云端数据到本地缓存
+        scheduleSync(100);
+      } else {
+        setProfile(null);
+        // 退出登录：清空本地缓存与待同步队列
+        void resetLocal();
+      }
     });
 
     // iOS/Android 后台时 JS 线程挂起，autoRefreshToken 定时器停止，回前台需手动续期

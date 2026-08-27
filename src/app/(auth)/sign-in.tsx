@@ -5,17 +5,19 @@
  * - 忘记密码（联系管理员提示）
  * - 无用户协议勾选
  */
-import { useState, useEffect, useRef } from 'react';
-import {
-  View, Text, TextInput, Pressable,
-  KeyboardAvoidingView, ScrollView,
-  ActivityIndicator, Animated,
-} from 'react-native';
-import { useRouter } from 'expo-router';
+
 import { LinearGradient } from 'expo-linear-gradient';
-import { Eye, EyeOff, Warehouse, Check, HelpCircle } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
+import { Check, Eye, EyeOff, HelpCircle, Warehouse } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator, Animated,
+  KeyboardAvoidingView, Pressable,ScrollView,Text, TextInput, 
+  View, 
+} from 'react-native';
 import { supabase } from '@/client/supabase';
+import { translateError } from '@/lib/errors';
 
 type AuthMode = 'login' | 'register';
 
@@ -105,7 +107,7 @@ export default function SignInScreen() {
     if (mode === 'login') {
       const { error: e } = await supabase.auth.signInWithPassword({ email, password });
       if (e) {
-        setError(e.message.includes('Invalid') ? '用户名或密码错误' : e.message);
+        setError(translateError(e.message));
         setLoading(false);
         return;
       }
@@ -115,7 +117,7 @@ export default function SignInScreen() {
     } else {
       const { error: e } = await supabase.auth.signUp({ email, password });
       if (e) {
-        setError(e.message.includes('already') ? '该用户名已被注册' : e.message);
+        setError(translateError(e.message));
         setLoading(false);
         return;
       }

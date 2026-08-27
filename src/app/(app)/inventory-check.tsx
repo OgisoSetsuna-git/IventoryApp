@@ -1,26 +1,26 @@
-import { useState, useCallback } from 'react';
-import {
-  View, Text, TextInput, Pressable, FlatList, ActivityIndicator,
-} from 'react-native';
-import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, X, ChevronDown, Zap } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useSession } from '@/ctx';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Check, ChevronDown, X, Zap } from 'lucide-react-native';
+import { useCallback, useState } from 'react';
+import {ActivityIndicator,FlatList, Pressable, Text, TextInput, 
+  View, 
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '@/client/supabase';
-import {
-  getInventorySession, getInventoryItems, updateInventoryItem, confirmInventorySession,
-  undoInventoryConfirm,
-} from '@/lib/database';
-import type { InventorySession, InventoryItem } from '@/types';
-import { PressableScale } from '@/components/ui/pressable-scale';
-import { useToast } from '@/components/ui/toast';
-import { haptic } from '@/lib/haptics';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { PressableScale } from '@/components/ui/pressable-scale';
+import { useToast } from '@/components/ui/toast';
+import { useSession } from '@/ctx';
+import {confirmInventorySession,getInventoryItems, 
+  getInventorySession, 
+  undoInventoryConfirm,updateInventoryItem, 
+} from '@/lib/database';
+import { haptic } from '@/lib/haptics';
 import { useTheme } from '@/lib/use-theme';
+import type { InventoryItem, InventorySession } from '@/types';
 
 const REASONS = ['正常损耗', '遗失', '录入错误', '其他'];
 const MONO = 'Nunito_700Bold';

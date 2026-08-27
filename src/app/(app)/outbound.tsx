@@ -1,30 +1,33 @@
-import { useState, useCallback, useRef } from 'react';
-import {
-  View, Text, TextInput, Pressable, ScrollView, KeyboardAvoidingView,
-  ActivityIndicator, Modal,
-} from 'react-native';
-import { Image } from 'expo-image';
-import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { X, Search, ChevronRight, Package, Inbox, AlertTriangle, ScanLine } from 'lucide-react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { useSession } from '@/ctx';
-import { supabase } from '@/client/supabase';
-import { getProducts, performOutbound, undoStockLog } from '@/lib/database';
-import type { Product } from '@/types';
-import StepperInput from '@/components/StepperInput';
-import { PressableScale } from '@/components/ui/pressable-scale';
-import { EmptyState } from '@/components/ui/empty-state';
-import { useToast } from '@/components/ui/toast';
-import { haptic } from '@/lib/haptics';
-import { useTheme } from '@/lib/use-theme';
+import { Image } from 'expo-image';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { AlertTriangle, ArrowUpCircle, ChevronRight, Inbox, Package, ScanLine, Search, X } from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+  ActivityIndicator, KeyboardAvoidingView,Modal,Platform,Pressable, ScrollView, Text, TextInput, 
+  View, 
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { supabase } from '@/client/supabase';
+import StepperInput from '@/components/StepperInput';
+import {
+  AlertDialog, AlertDialogContent,
 } from '@/components/ui/alert-dialog';
+import { EmptyState } from '@/components/ui/empty-state';
+import { PressableScale } from '@/components/ui/pressable-scale';
+import { useToast } from '@/components/ui/toast';
+import { useSession } from '@/ctx';
+import { getProducts, performOutbound, undoStockLog } from '@/lib/database';
+import { haptic } from '@/lib/haptics';
+import { onSyncComplete } from '@/lib/sync';
+import { useKeyboardHeight } from '@/lib/use-keyboard';
+import { useTheme } from '@/lib/use-theme';
+import type { Product } from '@/types';
 
 const NOTE_TEMPLATES = ['领用', '调拨', '报损', '其他'];
 const MONO = 'Nunito_700Bold';
+/** 快捷增量（+/- 成对，误加可立即减回，均不超库存上限） */
+const QUICK_STEPS = [1, 5, 10, 20];
 
 export default function OutboundScreen() {
   const router = useRouter();
@@ -49,11 +52,17 @@ export default function OutboundScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const scannedRef = useRef(false);
   const insets = useSafeAreaInsets();
+  const keyboardHeight = useKeyboardHeight();
+  const scrollRef = useRef<ScrollView>(null);
+
+  const loadProducts = useCallback(async (q: string) => {
+    return getProducts({ searchQuery: q });
+  }, []);
 
   useFocusEffect(useCallback(() => {
     let active = true;
     (async () => {
-      const data = await getProducts({ searchQuery: search });
+      const data = await loadProducts(search);
       if (!active) return;
       setProducts(data);
       if (params.productId && !selected) {
@@ -62,7 +71,12 @@ export default function OutboundScreen() {
       }
     })();
     return () => { active = false; };
-  }, [search, params.productId]));
+  }, [search, params.productId, selected, loadProducts]));
+
+  // 云端同步完成后刷新选品列表（登录后首屏不再长时间空数据）
+  useEffect(() => onSyncComplete(() => {
+    void loadProducts(search).then(setProducts);
+  }), [search, loadProducts]);
 
   const sorted = [...products].sort((a, b) =>
     sort === 'stock' ? b.stock - a.stock : a.name.localeCompare(b.name, 'zh')
@@ -70,7 +84,7 @@ export default function OutboundScreen() {
 
   const handleSelect = (p: Product) => {
     setSelected(p);
-    setQty(Math.min(1, p.stock));
+    setQty(1);
     setNote('');
     setNoteType('');
     setError('');
@@ -152,11 +166,54 @@ export default function OutboundScreen() {
     setStep(1);
   };
 
+  /** 确认对话框通用内容（红色出库主题） */
+  const renderConfirmBody = (rows: { label: string; value: string; strong?: boolean; color?: string }[], confirmLabel: string, onConfirm: () => void) => (
+    <>
+      <View style={{ padding: 20, paddingBottom: 16 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+          <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: '#FFEBE6', alignItems: 'center', justifyContent: 'center' }}>
+            <ArrowUpCircle size={22} color="#DE350B" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 18, fontWeight: '800', fontFamily: 'Nunito_800ExtraBold', color: theme.text }}>{confirmLabel}</Text>
+            <Text style={{ fontSize: 12, color: theme.hint, marginTop: 1 }}>请核对以下信息后确认</Text>
+          </View>
+        </View>
+        <View style={{ backgroundColor: theme.muted, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 4 }}>
+          {rows.map((row, i, arr) => (
+            <View key={row.label} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 9, borderBottomWidth: i < arr.length - 1 ? 0.5 : 0, borderBottomColor: theme.divider }}>
+              <Text style={{ width: 84, fontSize: 13, color: theme.hint }}>{row.label}</Text>
+              <Text
+                numberOfLines={2}
+                style={{
+                  flex: 1, textAlign: 'right', fontSize: row.strong ? 16 : 13,
+                  fontWeight: row.strong ? '800' : '400',
+                  fontFamily: row.strong ? 'Nunito_800ExtraBold' : 'Nunito_400Regular',
+                  color: row.color ?? theme.text,
+                }}
+              >
+                {row.value}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 20, paddingBottom: 20 }}>
+        <PressableScale style={{ flex: 1, backgroundColor: theme.muted, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }} onPress={() => { setShowConfirm(false); setShowLargeConfirm(false); }}>
+          <Text style={{ color: theme.sub, fontWeight: '700', fontFamily: 'Nunito_700Bold', fontSize: 15 }}>再想想</Text>
+        </PressableScale>
+        <PressableScale style={{ flex: 1.6, backgroundColor: '#DE350B', height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', shadowColor: '#DE350B', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.3, shadowRadius: 8 }} onPress={onConfirm} disabled={submitting}>
+          {submitting ? <ActivityIndicator size="small" color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '800', fontFamily: 'Nunito_800ExtraBold', fontSize: 16 }}>{confirmLabel}</Text>}
+        </PressableScale>
+      </View>
+    </>
+  );
+
   return (
-    <KeyboardAvoidingView behavior={process.env.EXPO_OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, backgroundColor: theme.bg }}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: theme.bg }}>
       <View style={{ paddingTop: 56, paddingBottom: 16, paddingHorizontal: 16, backgroundColor: theme.card, flexDirection: 'row', alignItems: 'center', gap: 12, shadowColor: theme.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 6 }}>
         <PressableScale style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: theme.muted, alignItems: 'center', justifyContent: 'center' }} onPress={() => (step === 2 ? (setStep(1), setSelected(null)) : router.back())}>
-          <X size={18} color="#0052CC" />
+          <X size={18} color="#DE350B" />
         </PressableScale>
         <Text style={{ fontSize: 20, fontWeight: '700', fontFamily: 'Nunito_700Bold', color: theme.text, flex: 1 }}>出库操作</Text>
         {step === 2 && (
@@ -182,8 +239,8 @@ export default function OutboundScreen() {
 
           <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginTop: 10 }}>
             {([['stock', '按库存'], ['name', '按名称']] as const).map(([k, label]) => (
-              <PressableScale key={k} style={{ paddingHorizontal: 12, paddingVertical: 5, borderRadius: 10, backgroundColor: sort === k ? '#DEEBFF' : '#F0F2F5' }} onPress={() => setSort(k)}>
-                <Text style={{ fontSize: 12, fontWeight: '600', color: sort === k ? '#0052CC' : '#6B778C' }}>{label}</Text>
+              <PressableScale key={k} style={{ paddingHorizontal: 12, paddingVertical: 5, borderRadius: 10, backgroundColor: sort === k ? '#FFEBE6' : '#F0F2F5' }} onPress={() => setSort(k)}>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: sort === k ? '#DE350B' : '#6B778C' }}>{label}</Text>
               </PressableScale>
             ))}
           </View>
@@ -240,60 +297,86 @@ export default function OutboundScreen() {
           </ScrollView>
         </View>
       ) : (
-        <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 140 }}>
-          {/* 选中商品 */}
-          <View style={{ marginHorizontal: 16, marginTop: 16, backgroundColor: theme.card, borderRadius: 16, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={{ width: 48, height: 48, borderRadius: 10, overflow: 'hidden', backgroundColor: theme.primaryBg, alignItems: 'center', justifyContent: 'center' }}>
-              {selected?.image_url ? <Image source={{ uri: selected.image_url }} style={{ width: 48, height: 48 }} contentFit="cover" /> : <Package size={22} color="#93C5FD" />}
+        <ScrollView
+          ref={scrollRef}
+          contentInsetAdjustmentBehavior="automatic"
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingBottom: 140 }}
+        >
+          {/* 选中商品卡片（放大展示） */}
+          <View style={{ marginHorizontal: 16, marginTop: 16, backgroundColor: theme.card, borderRadius: 16, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <View style={{ width: 72, height: 72, borderRadius: 14, overflow: 'hidden', backgroundColor: theme.primaryBg, alignItems: 'center', justifyContent: 'center' }}>
+              {selected?.image_url ? <Image source={{ uri: selected.image_url }} style={{ width: 72, height: 72 }} contentFit="cover" /> : <Package size={30} color="#93C5FD" />}
             </View>
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 12, color: theme.hint }}>选中商品</Text>
-              <Text style={{ fontSize: 16, fontWeight: '700', fontFamily: 'Nunito_700Bold', color: theme.text, marginTop: 2 }} numberOfLines={1}>{selected?.name}</Text>
-              <Text style={{ fontSize: 12, color: theme.sub, marginTop: 2 }}>可用库存 <Text style={{ fontWeight: '700', color: theme.text, fontFamily: MONO }}>{selected?.stock}</Text> {selected?.unit}</Text>
+              <Text style={{ fontSize: 18, fontWeight: '700', fontFamily: 'Nunito_700Bold', color: theme.text, marginTop: 2 }} numberOfLines={1}>{selected?.name}</Text>
+              <Text style={{ fontSize: 13, color: theme.sub, marginTop: 3 }}>
+                可用库存 <Text style={{ fontWeight: '800', color: theme.text, fontFamily: MONO, fontSize: 15 }}>{selected?.stock}</Text> {selected?.unit}
+                {selected?.category_name ? ` · ${selected.category_name}` : ''}
+              </Text>
             </View>
           </View>
 
-          {/* 数量步进器 + 快捷增量 + 超卖校验（v19 拇指热区） */}
-          <View style={{ marginHorizontal: 16, marginTop: 16, backgroundColor: theme.card, borderRadius: 16, padding: 20, alignItems: 'center' }}>
-            <Text style={{ fontSize: 12, fontWeight: '600', color: theme.hint, letterSpacing: 1, alignSelf: 'flex-start', marginBottom: 16 }}>出库数量</Text>
-            <StepperInput value={qty} min={1} max={maxQty} onChange={setQty} onMaxReached={() => setError(`最多可出 ${maxQty} ${selected?.unit}`)} />
-            {/* 快捷增量（不超库存上限） */}
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 14, flexWrap: 'wrap', justifyContent: 'center' }}>
-              {[1, 5, 10, 20].filter((n) => qty + n <= maxQty).map((n) => (
-                <PressableScale key={n} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 10, backgroundColor: '#FFEBE6' }} onPress={() => { haptic('light'); setQty(qty + n); }}>
-                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#DE350B', fontFamily: MONO, fontVariant: ['tabular-nums'] }}>+{n}</Text>
-                </PressableScale>
-              ))}
+          {/* 数量步进器 + 快捷增减（紧凑布局，+/- 成对可回退） */}
+          <View style={{ marginHorizontal: 16, marginTop: 12, backgroundColor: theme.card, borderRadius: 14, padding: 14 }}>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: theme.hint, letterSpacing: 1, alignSelf: 'flex-start', marginBottom: 10 }}>出库数量</Text>
+            <StepperInput compact value={qty} min={1} max={maxQty} onChange={setQty} onMaxReached={() => setError(`最多可出 ${maxQty} ${selected?.unit}`)} quickSteps={[]} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10, justifyContent: 'center' }}>
+              {QUICK_STEPS.map((n) => {
+                const disabled = qty - n < 1;
+                return (
+                  <PressableScale key={-n} disabled={disabled} style={{ paddingHorizontal: 11, paddingVertical: 5, borderRadius: 8, backgroundColor: '#F0F2F5', opacity: disabled ? 0.35 : 1 }} onPress={() => { haptic('light'); setQty(Math.max(1, qty - n)); }}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#6B778C', fontFamily: MONO, fontVariant: ['tabular-nums'] }}>-{n}</Text>
+                  </PressableScale>
+                );
+              })}
+              {QUICK_STEPS.map((n) => {
+                const disabled = qty + n > maxQty;
+                return (
+                  <PressableScale key={n} disabled={disabled} style={{ paddingHorizontal: 11, paddingVertical: 5, borderRadius: 8, backgroundColor: disabled ? '#F0F2F5' : '#FFEBE6', opacity: disabled ? 0.35 : 1 }} onPress={() => { haptic('light'); setQty(Math.min(maxQty, qty + n)); }}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: disabled ? '#6B778C' : '#DE350B', fontFamily: MONO, fontVariant: ['tabular-nums'] }}>+{n}</Text>
+                  </PressableScale>
+                );
+              })}
               {maxQty > qty && (
-                <PressableScale style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 10, backgroundColor: '#F0F2F5' }} onPress={() => { haptic('light'); setQty(maxQty); }}>
-                  <Text style={{ fontSize: 13, fontWeight: '700', color: theme.sub }}>全部出库</Text>
+                <PressableScale style={{ paddingHorizontal: 11, paddingVertical: 5, borderRadius: 8, backgroundColor: '#F0F2F5' }} onPress={() => { haptic('light'); setQty(maxQty); }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: theme.sub }}>全部出库</Text>
                 </PressableScale>
               )}
             </View>
             {overSell ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14, backgroundColor: '#FFEBE6', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12, backgroundColor: '#FFEBE6', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 }}>
                 <AlertTriangle size={14} color="#DE350B" />
                 <Text style={{ fontSize: 12, color: '#DE350B', fontWeight: '600' }}>最多可出 {maxQty} {selected?.unit}</Text>
               </View>
             ) : (
-              <Text style={{ fontSize: 12, color: theme.sub, marginTop: 14 }}>出库后剩余 <Text style={{ fontWeight: '700', color: afterStock === 0 ? '#DE350B' : '#172B4D', fontFamily: MONO }}>{afterStock}</Text> {selected?.unit}</Text>
+              <Text style={{ fontSize: 12, color: theme.sub, marginTop: 12 }}>出库后剩余 <Text style={{ fontWeight: '700', color: afterStock === 0 ? '#DE350B' : '#172B4D', fontFamily: MONO }}>{afterStock}</Text> {selected?.unit}</Text>
             )}
           </View>
 
           {/* 备注模板 */}
-          <View style={{ marginHorizontal: 16, marginTop: 16, backgroundColor: theme.card, borderRadius: 16, padding: 16 }}>
-            <Text style={{ fontSize: 12, fontWeight: '600', color: theme.hint, letterSpacing: 1, marginBottom: 12 }}>备注模板</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+          <View style={{ marginHorizontal: 16, marginTop: 12, backgroundColor: theme.card, borderRadius: 14, padding: 14 }}>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: theme.hint, letterSpacing: 1, marginBottom: 10 }}>备注模板</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
               {NOTE_TEMPLATES.map((t) => {
                 const active = noteType === t;
                 return (
-                  <PressableScale key={t} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: active ? '#0052CC' : '#F0F2F5' }} onPress={() => { setNoteType(active ? '' : t); if (!active) setNote(t); }}>
+                  <PressableScale key={t} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: active ? '#DE350B' : '#F0F2F5' }} onPress={() => { setNoteType(active ? '' : t); if (!active) setNote(t); }}>
                     <Text style={{ fontSize: 12, fontWeight: '600', color: active ? '#fff' : '#6B778C' }}>{t}</Text>
                   </PressableScale>
                 );
               })}
             </View>
-            <TextInput style={{ backgroundColor: theme.bg, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, fontFamily: 'Nunito_400Regular', color: theme.text }} placeholder="自定义备注（可选）" placeholderTextColor={theme.hint} value={note} onChangeText={setNote} multiline />
+            <TextInput
+              style={{ backgroundColor: theme.bg, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, fontFamily: 'Nunito_400Regular', color: theme.text }}
+              placeholder="自定义备注（可选）"
+              placeholderTextColor={theme.hint}
+              value={note}
+              onChangeText={setNote}
+              multiline
+              onFocus={() => scrollRef.current?.scrollToEnd({ animated: true })}
+            />
           </View>
 
           {!!error && (
@@ -304,57 +387,50 @@ export default function OutboundScreen() {
 
           {/* 大额出库二次确认 */}
           <AlertDialog open={showLargeConfirm} onOpenChange={setShowLargeConfirm}>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>大额出库确认</AlertDialogTitle>
-                <AlertDialogDescription>
-                  本次出库 {qty} {selected?.unit}，已超过可用库存的 50%。{'\n'}
-                  出库后剩余：{afterStock} {selected?.unit}{'\n'}
-                  请确认操作无误。
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel><Text>再想想</Text></AlertDialogCancel>
-                <AlertDialogAction onPress={handleConfirm} disabled={submitting}>
-                  {submitting ? <ActivityIndicator size="small" color="#fff" /> : <Text>确认出库</Text>}
-                </AlertDialogAction>
-              </AlertDialogFooter>
+            <AlertDialogContent className="w-[92%] gap-0 rounded-2xl p-0">
+              {renderConfirmBody(
+                [
+                  { label: '商品', value: selected?.name ?? '' },
+                  { label: '出库数量', value: `-${qty} ${selected?.unit ?? ''}`, strong: true, color: '#DE350B' },
+                  { label: '出库后剩余', value: `${afterStock} ${selected?.unit ?? ''}`, strong: true },
+                  ...(note ? [{ label: '备注', value: note }] : []),
+                ],
+                '确认出库',
+                handleConfirm
+              )}
             </AlertDialogContent>
           </AlertDialog>
         </ScrollView>
       )}
 
-      {/* 底部固定操作区（v19 拇指热区） */}
+      {/* 底部固定操作区：键盘弹出时自动上移让位 */}
       {step === 2 && (
-        <View style={{ backgroundColor: theme.card, borderTopWidth: 0.5, borderTopColor: theme.divider, paddingHorizontal: 16, paddingTop: 12, paddingBottom: insets.bottom + 16, shadowColor: theme.shadow, shadowOffset: { width: 0, height: -2 }, shadowOpacity: 0.06, shadowRadius: 8 }}>
+        <View style={{ backgroundColor: theme.card, borderTopWidth: 0.5, borderTopColor: theme.divider, paddingHorizontal: 16, paddingTop: 12, paddingBottom: insets.bottom + 16 + keyboardHeight, shadowColor: theme.shadow, shadowOffset: { width: 0, height: -2 }, shadowOpacity: 0.06, shadowRadius: 8 }}>
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <PressableScale style={{ flex: 1, backgroundColor: theme.card, paddingVertical: 15, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#DE350B' }} onPress={handleContinue}>
-              <Text style={{ color: '#DE350B', fontWeight: '700', fontFamily: 'Nunito_700Bold', fontSize: 14 }}>继续添加</Text>
+            <PressableScale style={{ flex: 1, backgroundColor: theme.muted, paddingVertical: 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }} onPress={handleContinue}>
+              <Text style={{ color: theme.sub, fontWeight: '700', fontFamily: 'Nunito_700Bold', fontSize: 13 }}>继续添加</Text>
             </PressableScale>
             <AlertDialog open={showConfirm} onOpenChange={setShowConfirm}>
               <PressableScale
                 disabled={overSell || maxQty <= 0}
-                style={{ flex: 1.6, backgroundColor: overSell || maxQty <= 0 ? '#C4C9D4' : '#DE350B', paddingVertical: 15, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}
+                style={{ flex: 2, backgroundColor: overSell || maxQty <= 0 ? '#C4C9D4' : '#DE350B', paddingVertical: 16, borderRadius: 14, alignItems: 'center', justifyContent: 'center', shadowColor: '#DE350B', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.35, shadowRadius: 8 }}
                 onPress={onPressConfirm}
               >
-                <Text style={{ color: '#fff', fontWeight: '700', fontFamily: 'Nunito_700Bold', fontSize: 15 }}>确认出库 {qty} {selected?.unit}</Text>
+                <Text style={{ color: '#fff', fontWeight: '800', fontFamily: 'Nunito_800ExtraBold', fontSize: 16 }}>确认出库 {qty} {selected?.unit}</Text>
               </PressableScale>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>确认出库</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    商品：{selected?.name}{'\n'}
-                    数量：-{qty} {selected?.unit}{'\n'}
-                    出库后库存：{afterStock} {selected?.unit}
-                    {note ? `\n备注：${note}` : ''}
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel><Text>取消</Text></AlertDialogCancel>
-                  <AlertDialogAction onPress={handleConfirm} disabled={submitting}>
-                    {submitting ? <ActivityIndicator size="small" color="#fff" /> : <Text>确认出库</Text>}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
+
+              {/* 确认出库对话框（加宽 + 内容突出） */}
+              <AlertDialogContent className="w-[92%] gap-0 rounded-2xl p-0">
+                {renderConfirmBody(
+                  [
+                    { label: '商品', value: selected?.name ?? '' },
+                    { label: '出库数量', value: `-${qty} ${selected?.unit ?? ''}`, strong: true, color: '#DE350B' },
+                    { label: '出库后剩余', value: `${afterStock} ${selected?.unit ?? ''}`, strong: true },
+                    ...(note ? [{ label: '备注', value: note }] : []),
+                  ],
+                  '确认出库',
+                  handleConfirm
+                )}
               </AlertDialogContent>
             </AlertDialog>
           </View>

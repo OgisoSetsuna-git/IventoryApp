@@ -1,19 +1,20 @@
-import { useState, useCallback } from 'react';
-import {
-  View, Text, TextInput, Pressable, ScrollView, KeyboardAvoidingView,
-  ActivityIndicator, Modal,
-} from 'react-native';
 import { Image } from 'expo-image';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { Camera, Check, ChevronRight, Search, Wand2, X } from 'lucide-react-native';
+import { useCallback, useState } from 'react';
+import {
+  ActivityIndicator, KeyboardAvoidingView,Modal,Platform,Pressable, ScrollView, Text, TextInput, 
+  View, 
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { X, ChevronRight, Camera, Wand2, Check } from 'lucide-react-native';
-import { getCategories, createProduct } from '@/lib/database';
-import { pickProductImage } from '@/lib/imageUtils';
-import type { Category } from '@/types';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { useToast } from '@/components/ui/toast';
+import { createProduct, getCategories } from '@/lib/database';
 import { haptic } from '@/lib/haptics';
+import { pickProductImage, uploadProductImage } from '@/lib/imageUtils';
+import { useKeyboardHeight } from '@/lib/use-keyboard';
 import { useTheme } from '@/lib/use-theme';
+import type { Category } from '@/types';
 
 const CODE_RE = /^[A-Z0-9-]+$/;
 const CAT_COLORS = ['#1677FF', '#7C3AED', '#059669', '#D97706', '#DC2626', '#0891B2'];
@@ -37,9 +38,11 @@ export default function ProductNewScreen() {
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [selectedCat, setSelectedCat] = useState<Category | null>(null);
   const [showCatPicker, setShowCatPicker] = useState(false);
+  const [catSearch, setCatSearch] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [codeError, setCodeError] = useState('');
+  const keyboardHeight = useKeyboardHeight();
 
   useFocusEffect(useCallback(() => {
     (async () => { setCategories(await getCategories()); })();
@@ -52,8 +55,12 @@ export default function ProductNewScreen() {
   };
 
   const handlePickImage = async () => {
-    const uri = await pickProductImage();
-    if (uri) setImageUri(uri);
+    const picked = await pickProductImage();
+    if (picked) {
+      // 上传云端存储（公开 URL），换机/重装/升级后图片不丢失
+      const url = await uploadProductImage(picked);
+      setImageUri(url);
+    }
   };
 
   const validate = (): string => {
@@ -94,7 +101,7 @@ export default function ProductNewScreen() {
   };
 
   return (
-    <KeyboardAvoidingView behavior={process.env.EXPO_OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, backgroundColor: theme.bg }}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: theme.bg }}>
       {/* 顶部导航 */}
       <View style={{ paddingTop: 56, paddingBottom: 16, paddingHorizontal: 16, backgroundColor: theme.card, flexDirection: 'row', alignItems: 'center', gap: 12, shadowColor: theme.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 6 }}>
         <PressableScale style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: theme.muted, alignItems: 'center', justifyContent: 'center' }} onPress={() => router.back()}>
@@ -103,7 +110,7 @@ export default function ProductNewScreen() {
         <Text style={{ fontSize: 20, fontWeight: '700', fontFamily: 'Nunito_700Bold', color: theme.text, flex: 1 }}>新增商品</Text>
       </View>
 
-      <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 120 }}>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 120 + (Platform.OS === 'android' ? keyboardHeight : 0) }}>
         {/* 商品图片 */}
         <View style={{ marginHorizontal: 16, marginTop: 20 }}>
           <Text style={{ fontSize: 12, fontWeight: '700', fontFamily: 'Nunito_700Bold', color: theme.hint, letterSpacing: 1, marginBottom: 12 }}>商品图片</Text>
@@ -155,7 +162,7 @@ export default function ProductNewScreen() {
               {!!codeError && <Text style={{ fontSize: 12, fontFamily: 'Nunito_400Regular', color: '#DE350B', marginTop: 4 }}>{codeError}</Text>}
             </View>
             {/* 所属分类 */}
-            <PressableScale style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: 0.5, borderTopColor: theme.divider }} onPress={() => setShowCatPicker(true)}>
+            <PressableScale style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: 0.5, borderTopColor: theme.divider }} onPress={() => { setCatSearch(''); setShowCatPicker(true); }}>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 12, fontFamily: 'Nunito_600SemiBold', color: theme.hint, marginBottom: 6 }}>所属分类</Text>
                 <Text style={{ fontSize: 16, fontFamily: 'Nunito_400Regular', color: selectedCat ? theme.text : theme.faint }}>{selectedCat?.name ?? '点击选择分类'}</Text>
@@ -203,8 +210,8 @@ export default function ProductNewScreen() {
         )}
       </ScrollView>
 
-      {/* 吸底保存按钮 */}
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: theme.card, paddingHorizontal: 16, paddingTop: 12, paddingBottom: insets.bottom + 12, borderTopWidth: 0.5, borderTopColor: theme.border }}>
+      {/* 吸底保存按钮（键盘弹出时上移让位） */}
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: theme.card, paddingHorizontal: 16, paddingTop: 12, paddingBottom: insets.bottom + 12 + keyboardHeight, borderTopWidth: 0.5, borderTopColor: theme.border }}>
         <PressableScale
           onPress={handleSave}
           disabled={saving}
@@ -229,14 +236,29 @@ export default function ProductNewScreen() {
                 <View style={{ width: 40, height: 4, backgroundColor: theme.faint, borderRadius: 2 }} />
               </View>
               {/* Title */}
-              <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 16 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 12 }}>
                 <Text style={{ flex: 1, fontSize: 18, fontWeight: '700', fontFamily: 'Nunito_700Bold', color: theme.text }}>选择分类</Text>
                 <PressableScale style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: theme.muted, alignItems: 'center', justifyContent: 'center' }} onPress={() => setShowCatPicker(false)}>
                   <X size={16} color={theme.hint} />
                 </PressableScale>
               </View>
+              {/* 分类搜索 */}
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: 20, marginBottom: 8, backgroundColor: theme.muted, borderRadius: 10, paddingHorizontal: 10, gap: 6 }}>
+                <Search size={14} color={theme.hint} />
+                <TextInput
+                  style={{ flex: 1, paddingVertical: 8, fontSize: 13, color: theme.text }}
+                  placeholder="搜索分类..."
+                  placeholderTextColor={theme.hint}
+                  value={catSearch}
+                  onChangeText={setCatSearch}
+                  returnKeyType="search"
+                />
+                {catSearch.length > 0 && (
+                  <Pressable onPress={() => setCatSearch('')} hitSlop={8}><X size={14} color={theme.hint} /></Pressable>
+                )}
+              </View>
               {/* List */}
-              <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 360 }}>
+              <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 340 }} keyboardShouldPersistTaps="handled">
                 <PressableScale
                   style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 0.5, borderBottomColor: theme.divider }}
                   onPress={() => { setSelectedCat(null); setShowCatPicker(false); }}
@@ -247,7 +269,9 @@ export default function ProductNewScreen() {
                   <Text style={{ flex: 1, fontSize: 15, fontFamily: 'Nunito_400Regular', color: theme.hint }}>不设置分类</Text>
                   {!selectedCat && <Check size={18} color={theme.primary} strokeWidth={2.5} />}
                 </PressableScale>
-                {categories.map((c, i) => {
+                {categories
+                  .filter((c) => !catSearch.trim() || c.name.toLowerCase().includes(catSearch.trim().toLowerCase()))
+                  .map((c, i) => {
                   const clr = CAT_COLORS[i % CAT_COLORS.length];
                   const isSel = selectedCat?.id === c.id;
                   return (
@@ -264,6 +288,9 @@ export default function ProductNewScreen() {
                     </PressableScale>
                   );
                 })}
+                {categories.length > 0 && catSearch.trim().length > 0 && categories.filter((c) => c.name.toLowerCase().includes(catSearch.trim().toLowerCase())).length === 0 && (
+                  <Text style={{ textAlign: 'center', color: theme.hint, fontSize: 13, paddingVertical: 24 }}>未找到「{catSearch.trim()}」相关分类</Text>
+                )}
                 <View style={{ height: 8 }} />
               </ScrollView>
             </View>

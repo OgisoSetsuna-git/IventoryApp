@@ -1,6 +1,7 @@
 packages:
   - packages/*
 allowBuilds:
+  '@sentry/cli': true
   "@shopify/react-native-skia": true
   better-sqlite3: true
   esbuild: true
@@ -37,10 +38,6 @@ lockfileIncludeTarballUrl: false
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - miaoda-expo-devkit
-onlyBuiltDependencies:
-  - "@shopify/react-native-skia"
-  - better-sqlite3
-  - esbuild
 overrides:
   expo-audio: 55.0.6
   expo-video: 55.0.5

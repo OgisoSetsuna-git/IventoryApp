@@ -1,8 +1,8 @@
-import { useState, useEffect } from 'react';
-import { View, Text, ScrollView, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
-import { X, Sun, Moon, Smartphone, Check } from 'lucide-react-native';
+import { Check, Moon, Smartphone, Sun, X } from 'lucide-react-native';
 import { useColorScheme } from 'nativewind';
+import { useEffect, useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { useToast } from '@/components/ui/toast';
 import { loadThemeChoice, saveThemeChoice, type ThemeChoice } from '@/lib/theme-storage';

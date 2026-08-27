@@ -1,12 +1,3 @@
-import { useEffect } from 'react';
-import * as Sentry from '@sentry/react-native';
-import { Stack } from 'expo-router';
-import { ActivityIndicator, View, Text } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
-import { PortalHost } from '@rn-primitives/portal';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { useFonts } from 'expo-font';
-import { useColorScheme } from 'nativewind';
 import {
   Nunito_400Regular,
   Nunito_500Medium,
@@ -14,9 +5,17 @@ import {
   Nunito_700Bold,
   Nunito_800ExtraBold,
 } from '@expo-google-fonts/nunito';
-
-import { SessionProvider, useSession } from '@/ctx';
+import { PortalHost } from '@rn-primitives/portal';
+import * as Sentry from '@sentry/react-native';
+import { useFonts } from 'expo-font';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useColorScheme } from 'nativewind';
+import { useEffect } from 'react';
+import { ActivityIndicator, Text, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { ToastProvider } from '@/components/ui/toast';
+import { SessionProvider, useSession } from '@/ctx';
 import { loadThemeChoice } from '@/lib/theme-storage';
 import "../global.css";
 

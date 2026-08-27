@@ -1,10 +1,10 @@
-import { useState } from 'react';
-import { View, Text, ScrollView, ActivityIndicator } from 'react-native';
-import { useRouter } from 'expo-router';
-import { X, Download, Upload, Database, CheckCircle, Clock, AlertTriangle } from 'lucide-react-native';
-import { File, Paths } from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
+import { File, Paths } from 'expo-file-system';
+import { useRouter } from 'expo-router';
+import * as Sharing from 'expo-sharing';
+import { AlertTriangle, CheckCircle, Clock, Database, Download, Upload, X } from 'lucide-react-native';
+import { useState } from 'react';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { useToast } from '@/components/ui/toast';
 import { exportAllData, importAllData } from '@/lib/database';
@@ -46,11 +46,19 @@ export default function BackupScreen() {
       } else {
         const file = new File(Paths.cache, filename);
         file.write(json);
-        const canShare = await Sharing.isAvailableAsync();
-        if (canShare) {
+        // expo-sharing 原生模块可能不可用（如预览环境），防御性判断
+        let shared = false;
+        try {
+          if (typeof Sharing?.isAvailableAsync === 'function') {
+            shared = await Sharing.isAvailableAsync();
+          }
+        } catch {
+          shared = false;
+        }
+        if (shared) {
           await Sharing.shareAsync(file.uri, { mimeType: 'application/json', dialogTitle: '保存备份文件' });
         } else {
-          toast.show('当前设备不支持分享，文件已写入缓存目录', 'info');
+          toast.show('当前设备不支持分享，文件已保存到应用缓存目录', 'info');
         }
       }
       setLastBackup(formatNow());

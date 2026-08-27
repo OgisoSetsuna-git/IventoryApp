@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { View, Text, Switch, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
-import { X, Bell } from 'lucide-react-native';
+import { Bell, X } from 'lucide-react-native';
+import { useState } from 'react';
+import { ScrollView, Switch, Text, View } from 'react-native';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { useToast } from '@/components/ui/toast';
 import { useTheme } from '@/lib/use-theme';
