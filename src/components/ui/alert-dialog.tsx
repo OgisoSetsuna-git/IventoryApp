@@ -1,12 +1,13 @@
 import * as AlertDialogPrimitive from '@rn-primitives/alert-dialog';
 import * as React from 'react';
-import { Platform, View, type ViewProps } from 'react-native';
+import { Platform, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 import { FadeIn, FadeOut } from 'react-native-reanimated';
 import { FullWindowOverlay as RNFullWindowOverlay } from 'react-native-screens';
 import { buttonTextVariants, buttonVariants } from '@/components/ui/button';
 import { NativeOnlyAnimatedView } from '@/components/ui/native-only-animated-view';
 import { TextClassContext } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
+import { useTheme } from '@/lib/use-theme';
 
 const AlertDialog = AlertDialogPrimitive.Root;
 
@@ -47,16 +48,21 @@ function AlertDialogOverlay({
 function AlertDialogContent({
   className,
   portalHost,
+  style,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
     portalHost?: string;
   }) {
+  const theme = useTheme();
   return (
     <AlertDialogPortal hostName={portalHost}>
       <AlertDialogOverlay>
         <AlertDialogPrimitive.Content
+          // 背景/边框用显式主题色：经 Portal/FullWindowOverlay 渲染的
+          // 内容在部分设备上不随 NativeWind CSS 变量切换，写死变量类会显示白底
+          style={[{ backgroundColor: theme.card, borderColor: theme.border }, style]}
           className={cn(
-            'bg-background border-border z-50 flex w-full max-w-[calc(100%-2rem)] flex-col gap-4 rounded-lg border p-6 shadow-lg shadow-black/5 sm:max-w-lg',
+            'z-50 flex w-full max-w-[calc(100%-2rem)] flex-col gap-4 rounded-lg border p-6 shadow-lg shadow-black/5 sm:max-w-lg',
             Platform.select({
               web: 'animate-in fade-in-0 zoom-in-95 duration-200',
             }),
@@ -88,11 +94,14 @@ function AlertDialogFooter({ className, ...props }: ViewProps) {
 
 function AlertDialogTitle({
   className,
+  style,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Title>) {
+  const theme = useTheme();
   return (
     <AlertDialogPrimitive.Title
-      className={cn('text-foreground text-lg font-semibold', className)}
+      className={cn('text-lg font-semibold', className)}
+      style={[{ color: theme.text }, style]}
       {...props}
     />
   );
@@ -100,11 +109,14 @@ function AlertDialogTitle({
 
 function AlertDialogDescription({
   className,
+  style,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Description>) {
+  const theme = useTheme();
   return (
     <AlertDialogPrimitive.Description
-      className={cn('text-muted-foreground text-sm', className)}
+      className={cn('text-sm', className)}
+      style={[{ color: theme.sub }, style]}
       {...props}
     />
   );
@@ -112,23 +124,32 @@ function AlertDialogDescription({
 
 function AlertDialogAction({
   className,
+  style,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Action>) {
+  const theme = useTheme();
   return (
     <TextClassContext.Provider value={buttonTextVariants({ className })}>
-      <AlertDialogPrimitive.Action className={cn(buttonVariants(), className)} {...props} />
+      <AlertDialogPrimitive.Action
+        className={cn(buttonVariants(), className)}
+        style={[{ backgroundColor: theme.primary }, style as StyleProp<ViewStyle>]}
+        {...props}
+      />
     </TextClassContext.Provider>
   );
 }
 
 function AlertDialogCancel({
   className,
+  style,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Cancel>) {
+  const theme = useTheme();
   return (
     <TextClassContext.Provider value={buttonTextVariants({ className, variant: 'secondary' })}>
       <AlertDialogPrimitive.Cancel
         className={cn(buttonVariants({ variant: 'secondary' }), className)}
+        style={[{ backgroundColor: theme.muted }, style as StyleProp<ViewStyle>]}
         {...props}
       />
     </TextClassContext.Provider>

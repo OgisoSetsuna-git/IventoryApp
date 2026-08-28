@@ -5,13 +5,14 @@
  * - 触发时机：网络恢复 / App 回前台 / 登录成功 / 每次写操作后（防抖）
  */
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { supabase } from '@/client/supabase';
 import { translateError } from './errors';
 import type { QueueOp, TableName as TN } from './local';
-import { dequeue, getQueue, queueCount, replaceAll } from './local';
+import { dequeue, getQueue, queueCount, replaceAll, SYNC_WATERMARK_KEYS, tablePut } from './local';
 
 export interface SyncState {
   online: boolean;
@@ -283,17 +284,76 @@ async function flushOp(op: QueueOp): Promise<FlushResult> {
   }
 }
 
-/** 从云端拉取全量数据覆盖本地缓存 */
-export async function pull(): Promise<void> {
+// ---- 增量同步水位线 ----
+// 日常启动/回前台只拉取增量（上次同步之后的新数据），避免每次全量下载 +
+// 全量重写本地库导致的长时间卡顿；每日一次全量校准兜底增量覆盖不到的
+// 变化（云端物理删除、分类改名、他端撤回日志等）。
+// 键名与 local.ts 共享：退出登录时 resetLocal 会一并清除，强制下次全量。
+const SYNC_LAST_KEY = SYNC_WATERMARK_KEYS[0];
+const SYNC_LAST_FULL_KEY = SYNC_WATERMARK_KEYS[1];
+/** 增量窗口向前重叠 5 分钟，容忍客户端时钟偏差（重复行 INSERT OR REPLACE 幂等） */
+const OVERLAP_MS = 5 * 60 * 1000;
+/** 全量校准间隔：24 小时 */
+const FULL_INTERVAL_MS = 24 * 60 * 60 * 1000;
+/** 首次全量拉取盘点明细的上限，防止极端数据量拖死同步 */
+const INVENTORY_ITEMS_LIMIT = 20000;
+
+async function getStoredTs(key: string): Promise<string | null> {
+  try {
+    return await AsyncStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+async function setStoredTs(key: string, iso: string): Promise<void> {
+  try {
+    await AsyncStorage.setItem(key, iso);
+  } catch {
+    // 存储不可用时退化为每次都全量，不影响正确性
+  }
+}
+
+/**
+ * 从云端拉取数据刷新本地缓存：
+ * - 首次启动 / 距上次全量 ≥ 24h / forceFull：全量拉取 + replaceAll 整体替换
+ * - 其余：小表（categories/inventory_sessions/purchase_list）全量，
+ *   大表（products/inventory_items/stock_logs）按时间窗口增量合并
+ * 拉取失败不更新时间戳，下次同步自动重试，不会丢数据。
+ */
+export async function pull(forceFull = false): Promise<void> {
+  const [lastSyncAt, lastFullSyncAt] = await Promise.all([getStoredTs(SYNC_LAST_KEY), getStoredTs(SYNC_LAST_FULL_KEY)]);
+  const now = new Date();
+  const lastFullTs = lastFullSyncAt ? new Date(lastFullSyncAt).getTime() : 0;
+  const needFull =
+    forceFull ||
+    !lastSyncAt ||
+    !lastFullSyncAt ||
+    !Number.isFinite(lastFullTs) ||
+    now.getTime() - lastFullTs >= FULL_INTERVAL_MS;
+  const since = lastSyncAt
+    ? new Date(new Date(lastSyncAt).getTime() - OVERLAP_MS).toISOString()
+    : null;
+
   const [categories, products, stock_logs, inventory_sessions, inventory_items, purchase_list] =
-    await Promise.all([
-      supabase.from('categories').select('*').order('name'),
-      supabase.from('products').select('*').order('updated_at', { ascending: false }),
-      supabase.from('stock_logs').select('*').order('created_at', { ascending: false }).limit(5000),
-      supabase.from('inventory_sessions').select('*').order('created_at', { ascending: false }),
-      supabase.from('inventory_items').select('*').order('product_name'),
-      supabase.from('purchase_list').select('*').order('created_at', { ascending: false }),
-    ]);
+    needFull
+      ? await Promise.all([
+          supabase.from('categories').select('*').order('name'),
+          supabase.from('products').select('*').order('updated_at', { ascending: false }),
+          supabase.from('stock_logs').select('*').order('created_at', { ascending: false }).limit(5000),
+          supabase.from('inventory_sessions').select('*').order('created_at', { ascending: false }),
+          supabase.from('inventory_items').select('*').order('product_name').limit(INVENTORY_ITEMS_LIMIT),
+          supabase.from('purchase_list').select('*').order('created_at', { ascending: false }),
+        ])
+      : await Promise.all([
+          supabase.from('categories').select('*').order('name'),
+          supabase.from('products').select('*').gt('updated_at', since!).order('updated_at', { ascending: false }),
+          supabase.from('stock_logs').select('*').gt('created_at', since!).order('created_at', { ascending: false }).limit(5000),
+          supabase.from('inventory_sessions').select('*').order('created_at', { ascending: false }),
+          supabase.from('inventory_items').select('*').gt('updated_at', since!).order('product_name').limit(INVENTORY_ITEMS_LIMIT),
+          supabase.from('purchase_list').select('*').order('created_at', { ascending: false }),
+        ]);
+
   // 即使某张表出错也尽量写入其它表
   const data: Partial<Record<TN, Record<string, unknown>[]>> = {};
   if (!categories.error) data.categories = categories.data as Record<string, unknown>[];
@@ -302,7 +362,18 @@ export async function pull(): Promise<void> {
   if (!inventory_sessions.error) data.inventory_sessions = inventory_sessions.data as Record<string, unknown>[];
   if (!inventory_items.error) data.inventory_items = inventory_items.data as Record<string, unknown>[];
   if (!purchase_list.error) data.purchase_list = purchase_list.data as Record<string, unknown>[];
-  await replaceAll(data);
+
+  if (needFull) {
+    await replaceAll(data);
+    const ts = now.toISOString();
+    await Promise.all([setStoredTs(SYNC_LAST_KEY, ts), setStoredTs(SYNC_LAST_FULL_KEY, ts)]);
+  } else {
+    // 增量合并：只 upsert 拉到的行，不删本地已有数据
+    for (const [t, rows] of Object.entries(data) as [TN, Record<string, unknown>[]][]) {
+      if (rows?.length) await tablePut(t, rows);
+    }
+    await setStoredTs(SYNC_LAST_KEY, now.toISOString());
+  }
 }
 
 /** 供外部查询待同步数量 */

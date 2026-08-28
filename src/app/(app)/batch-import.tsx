@@ -235,34 +235,34 @@ export default function BatchImportScreen() {
 
   if (results) {
     return (
-      <View className="flex-1 bg-background">
-        <View className="bg-card pt-14 pb-4 px-4 flex-row items-center gap-3 shadow-sm shadow-black/5">
-          <Pressable className="w-9 h-9 bg-muted rounded-xl items-center justify-center active:opacity-70" onPress={() => router.back()}>
-            <X size={18} color="#1677FF" />
+      <View style={{ flex: 1, backgroundColor: theme.bg }}>
+        <View style={{ backgroundColor: theme.card, paddingTop: 56, paddingBottom: 16, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, shadowColor: theme.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 6 }}>
+          <Pressable style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: theme.muted, alignItems: 'center', justifyContent: 'center' }} onPress={() => router.back()}>
+            <X size={18} color={theme.primary} />
           </Pressable>
-          <Text className="text-xl font-bold text-foreground">导入结果</Text>
+          <Text style={{ fontSize: 20, fontWeight: '700', color: theme.text }}>导入结果</Text>
         </View>
-        <ScrollView className="flex-1 p-4">
-          <View className="bg-card rounded-2xl p-6 mb-4 items-center shadow-sm shadow-black/5">
-            <View className="w-16 h-16 rounded-full bg-green-50 items-center justify-center mb-3">
-              <Check size={32} color="#22C55E" />
+        <ScrollView style={{ flex: 1, padding: 16 }}>
+          <View style={{ backgroundColor: theme.card, borderRadius: 16, padding: 24, marginBottom: 16, alignItems: 'center', shadowColor: theme.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 6 }}>
+            <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: theme.greenBg, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
+              <Check size={32} color={theme.green} />
             </View>
-            <Text className="text-3xl font-bold text-foreground">{results.success} 件</Text>
-            <Text className="text-muted-foreground text-sm mt-1">导入成功</Text>
+            <Text style={{ fontSize: 30, fontWeight: '700', color: theme.text }}>{results.success} 件</Text>
+            <Text style={{ color: theme.sub, fontSize: 14, marginTop: 4 }}>导入成功</Text>
           </View>
           {results.failed.length > 0 && (
-            <View className="bg-card rounded-2xl p-4 mb-4 shadow-sm shadow-black/5 border-l-4 border-destructive">
-              <Text className="text-sm font-bold text-destructive mb-3">失败 {results.failed.length} 件</Text>
+            <View style={{ backgroundColor: theme.card, borderRadius: 16, padding: 16, marginBottom: 16, shadowColor: theme.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 6, borderLeftWidth: 4, borderLeftColor: '#DE350B' }}>
+              <Text style={{ fontSize: 14, fontWeight: '700', color: '#DE350B', marginBottom: 12 }}>失败 {results.failed.length} 件</Text>
               {results.failed.map((msg, i) => (
-                <Text key={i} className="text-muted-foreground text-xs mb-1.5">• {msg}</Text>
+                <Text key={i} style={{ color: theme.sub, fontSize: 12, marginBottom: 6 }}>• {msg}</Text>
               ))}
             </View>
           )}
           <Pressable
-            className="bg-primary py-4 rounded-2xl items-center mt-2 active:opacity-80"
+            style={{ backgroundColor: theme.primary, paddingVertical: 16, borderRadius: 16, alignItems: 'center', marginTop: 8 }}
             onPress={() => router.back()}
           >
-            <Text className="text-white font-bold text-base">完成</Text>
+            <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>完成</Text>
           </Pressable>
         </ScrollView>
       </View>
@@ -270,61 +270,61 @@ export default function BatchImportScreen() {
   }
 
   return (
-    <View className="flex-1 bg-background">
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
       {/* Header */}
-      <View className="bg-card pt-14 pb-4 px-4 flex-row items-center gap-3 shadow-sm shadow-black/5">
-        <Pressable className="w-9 h-9 bg-muted rounded-xl items-center justify-center active:opacity-70" onPress={() => router.back()}>
-          <X size={18} color="#1677FF" />
+      <View style={{ backgroundColor: theme.card, paddingTop: 56, paddingBottom: 16, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, shadowColor: theme.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 6 }}>
+        <Pressable style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: theme.muted, alignItems: 'center', justifyContent: 'center' }} onPress={() => router.back()}>
+          <X size={18} color={theme.primary} />
         </Pressable>
-        <Text className="text-xl font-bold text-foreground flex-1">批量导入商品</Text>
+        <Text style={{ fontSize: 20, fontWeight: '700', color: theme.text, flex: 1 }}>批量导入商品</Text>
       </View>
 
-      <ScrollView className="flex-1 p-4">
+      <ScrollView style={{ flex: 1, padding: 16 }}>
         {/* 模板下载 + 文件导入 */}
-        <View className="flex-row gap-3 mb-4">
-          <Pressable className="flex-1 bg-card rounded-2xl p-4 items-center border border-dashed border-border active:opacity-70" onPress={handleTemplate}>
-            <Download size={20} color="#1677FF" />
-            <Text className="text-foreground text-sm font-bold mt-2">下载模板</Text>
-            <Text className="text-muted-foreground text-xs mt-1">含示例数据 CSV</Text>
+        <View style={{ flexDirection: 'row', gap: 12, marginBottom: 16 }}>
+          <Pressable style={{ flex: 1, backgroundColor: theme.card, borderRadius: 16, padding: 16, alignItems: 'center', borderWidth: 1, borderStyle: 'dashed', borderColor: theme.border }} onPress={handleTemplate}>
+            <Download size={20} color={theme.primary} />
+            <Text style={{ color: theme.text, fontSize: 14, fontWeight: '700', marginTop: 8 }}>下载模板</Text>
+            <Text style={{ color: theme.sub, fontSize: 12, marginTop: 4 }}>含示例数据 CSV</Text>
           </Pressable>
-          <Pressable className="flex-1 bg-card rounded-2xl p-4 items-center border border-dashed border-border active:opacity-70" onPress={handlePickFile}>
+          <Pressable style={{ flex: 1, backgroundColor: theme.card, borderRadius: 16, padding: 16, alignItems: 'center', borderWidth: 1, borderStyle: 'dashed', borderColor: theme.border }} onPress={handlePickFile}>
             <FileText size={20} color={theme.green} />
-            <Text className="text-foreground text-sm font-bold mt-2">选择 CSV 文件</Text>
-            <Text className="text-muted-foreground text-xs mt-1">自动识别列映射</Text>
+            <Text style={{ color: theme.text, fontSize: 14, fontWeight: '700', marginTop: 8 }}>选择 CSV 文件</Text>
+            <Text style={{ color: theme.sub, fontSize: 12, marginTop: 4 }}>自动识别列映射</Text>
           </Pressable>
         </View>
 
         {/* 列映射面板（CSV 模式） */}
         {csv && (
-          <View className="bg-card rounded-2xl p-4 mb-4 shadow-sm shadow-black/5">
-            <View className="flex-row items-center gap-2 mb-3">
+          <View style={{ backgroundColor: theme.card, borderRadius: 16, padding: 16, marginBottom: 16, shadowColor: theme.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
               <Check size={14} color={csv.mapping.name !== undefined && csv.mapping.code !== undefined ? theme.green : '#FF8B00'} />
-              <Text className="text-xs font-bold text-foreground">
+              <Text style={{ fontSize: 12, fontWeight: '700', color: theme.text }}>
                 列映射{csv.mapping.name !== undefined && csv.mapping.code !== undefined ? '（自动识别成功）' : '（请确认字段对应关系）'}
               </Text>
             </View>
             {FIELD_KEYS.map((field) => {
               const mapped = csv.mapping[field];
               return (
-                <View key={field} className="flex-row items-center justify-between py-2 border-b border-border">
-                  <Text className="text-sm text-foreground font-medium w-20">{FIELD_LABELS[field]}{(field === 'name' || field === 'code') ? ' *' : ''}</Text>
+                <View key={field} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: theme.border }}>
+                  <Text style={{ fontSize: 14, color: theme.text, fontWeight: '500', width: 80 }}>{FIELD_LABELS[field]}{(field === 'name' || field === 'code') ? ' *' : ''}</Text>
                   <Pressable
-                    className="flex-row items-center gap-1 bg-muted rounded-lg px-3 py-2 flex-1 ml-3 active:opacity-70"
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: theme.muted, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, flex: 1, marginLeft: 12 }}
                     onPress={() => {
                       // 循环切换映射列（简单交互，避免引入选择器组件）
                       const next = mapped === undefined ? 0 : (mapped + 1) % (csv.headers.length + 1);
                       updateMapping(field, next === csv.headers.length ? 0 : next);
                     }}
                   >
-                    <Text className="text-sm text-primary flex-1">
+                    <Text style={{ fontSize: 14, color: theme.primary, flex: 1 }}>
                       {mapped === undefined ? '未映射（点击选择列）' : `第 ${mapped + 1} 列：${csv.headers[mapped] ?? ''}`}
                     </Text>
-                    <ChevronDown size={14} color="#1677FF" />
+                    <ChevronDown size={14} color={theme.primary} />
                   </Pressable>
                 </View>
               );
             })}
-            <Text className="text-muted-foreground text-xs mt-3 leading-4">
+            <Text style={{ color: theme.sub, fontSize: 12, marginTop: 12, lineHeight: 16 }}>
               点击右侧循环切换对应列。识别到表头「{csv.headers.slice(0, 4).join(' / ')}{csv.headers.length > 4 ? '…' : ''}」
             </Text>
           </View>
@@ -365,16 +365,16 @@ export default function BatchImportScreen() {
 
         {/* 粘贴区域（仅粘贴模式） */}
         {!csv && (
-          <View className="bg-card rounded-2xl overflow-hidden mb-4 shadow-sm shadow-black/5">
-            <View className="flex-row items-center justify-between px-4 pt-4 pb-2">
-              <Text className="text-xs font-bold text-muted-foreground uppercase tracking-wider">粘贴文本</Text>
-              <Pressable className="flex-row items-center gap-1.5 py-1.5 px-3 bg-muted rounded-xl active:opacity-70" onPress={handlePaste}>
-                <ClipboardPaste size={12} color="#1677FF" />
-                <Text className="text-xs text-primary font-semibold">从剪贴板粘贴</Text>
+          <View style={{ backgroundColor: theme.card, borderRadius: 16, overflow: 'hidden', marginBottom: 16, shadowColor: theme.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: theme.sub, textTransform: 'uppercase', letterSpacing: 0.8 }}>粘贴文本</Text>
+              <Pressable style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 12, backgroundColor: theme.muted, borderRadius: 12 }} onPress={handlePaste}>
+                <ClipboardPaste size={12} color={theme.primary} />
+                <Text style={{ fontSize: 12, color: theme.primary, fontWeight: '600' }}>从剪贴板粘贴</Text>
               </Pressable>
             </View>
             <TextInput
-              className="px-4 pb-5 text-foreground text-sm min-h-[140px]"
+              style={{ paddingHorizontal: 16, paddingBottom: 20, color: theme.text, fontSize: 14, minHeight: 140, textAlignVertical: 'top' }}
               placeholder="在此粘贴 Tab 分隔的文本..."
               placeholderTextColor={theme.hint}
               value={pasteText}
@@ -388,46 +388,46 @@ export default function BatchImportScreen() {
         {/* 解析按钮（粘贴模式） */}
         {!csv && !parsed && (
           <Pressable
-            className={`py-4 rounded-2xl items-center mb-4 active:opacity-80 ${pasteText.trim() ? 'bg-primary' : 'bg-muted'}`}
+            style={{ paddingVertical: 16, borderRadius: 16, alignItems: 'center', marginBottom: 16, backgroundColor: pasteText.trim() ? theme.primary : theme.muted }}
             onPress={handleParse}
             disabled={!pasteText.trim()}
           >
-            <Text className={`font-bold text-base ${pasteText.trim() ? 'text-white' : 'text-muted-foreground'}`}>解析预览</Text>
+            <Text style={{ fontWeight: '700', fontSize: 16, color: pasteText.trim() ? '#fff' : theme.sub }}>解析预览</Text>
           </Pressable>
         )}
 
         {/* 预览表格（含行内修正） */}
         {parsed && rows.length > 0 && (
-          <View className="bg-card rounded-2xl overflow-hidden mb-4">
-            <View className="px-4 py-3 bg-muted flex-row">
-              <Text className="text-xs font-bold text-muted-foreground flex-1">名称 / 分类</Text>
-              <Text className="text-xs font-bold text-muted-foreground w-16 text-right">库存</Text>
-              <Text className="text-xs font-bold text-muted-foreground w-16 text-right">单价</Text>
-              <Text className="text-xs font-bold text-muted-foreground w-10 text-right">状态</Text>
+          <View style={{ backgroundColor: theme.card, borderRadius: 16, overflow: 'hidden', marginBottom: 16 }}>
+            <View style={{ paddingHorizontal: 16, paddingVertical: 12, backgroundColor: theme.muted, flexDirection: 'row' }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: theme.sub, flex: 1 }}>名称 / 分类</Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: theme.sub, width: 64, textAlign: 'right' }}>库存</Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: theme.sub, width: 64, textAlign: 'right' }}>单价</Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: theme.sub, width: 40, textAlign: 'right' }}>状态</Text>
             </View>
             {rows.map((row, idx) => (
-              <View key={idx} className={`px-4 py-3 ${idx > 0 ? 'border-t border-border' : ''} ${row.error ? 'bg-destructive/5' : ''}`}>
+              <View key={idx} style={{ paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: idx > 0 ? 1 : 0, borderTopColor: theme.border, backgroundColor: row.error ? 'rgba(222,53,11,0.06)' : undefined }}>
                 {editingRow === idx ? (
-                  <View className="gap-2 py-1">
-                    <View className="flex-row gap-2">
+                  <View style={{ gap: 8, paddingVertical: 4 }}>
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
                       <TextInput
-                        className="flex-1 bg-muted rounded-lg px-3 py-2 text-sm text-foreground"
+                        style={{ flex: 1, backgroundColor: theme.muted, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 14, color: theme.text }}
                         placeholder="商品名称 *"
                         placeholderTextColor={theme.hint}
                         value={editDraft.name}
                         onChangeText={(v) => setEditDraft((d) => ({ ...d, name: v }))}
                       />
                       <TextInput
-                        className="flex-1 bg-muted rounded-lg px-3 py-2 text-sm text-foreground"
+                        style={{ flex: 1, backgroundColor: theme.muted, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 14, color: theme.text }}
                         placeholder="商品编码 *"
                         placeholderTextColor={theme.hint}
                         value={editDraft.code}
                         onChangeText={(v) => setEditDraft((d) => ({ ...d, code: v }))}
                       />
                     </View>
-                    <View className="flex-row gap-2">
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
                       <TextInput
-                        className="flex-1 bg-muted rounded-lg px-3 py-2 text-sm text-foreground"
+                        style={{ flex: 1, backgroundColor: theme.muted, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 14, color: theme.text }}
                         placeholder="初始库存"
                         placeholderTextColor={theme.hint}
                         value={editDraft.stock}
@@ -435,14 +435,14 @@ export default function BatchImportScreen() {
                         keyboardType="number-pad"
                       />
                       <TextInput
-                        className="flex-1 bg-muted rounded-lg px-3 py-2 text-sm text-foreground"
+                        style={{ flex: 1, backgroundColor: theme.muted, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 14, color: theme.text }}
                         placeholder="单位（件/箱…）"
                         placeholderTextColor={theme.hint}
                         value={editDraft.unit}
                         onChangeText={(v) => setEditDraft((d) => ({ ...d, unit: v }))}
                       />
                       <TextInput
-                        className="flex-1 bg-muted rounded-lg px-3 py-2 text-sm text-foreground"
+                        style={{ flex: 1, backgroundColor: theme.muted, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 14, color: theme.text }}
                         placeholder="单价"
                         placeholderTextColor={theme.hint}
                         value={editDraft.unit_price}
@@ -450,32 +450,32 @@ export default function BatchImportScreen() {
                         keyboardType="decimal-pad"
                       />
                     </View>
-                    <View className="flex-row gap-2">
-                      <Pressable className="flex-1 bg-primary rounded-lg py-2 items-center active:opacity-70" onPress={saveEdit}>
-                        <Text className="text-white text-sm font-bold">保存</Text>
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <Pressable style={{ flex: 1, backgroundColor: theme.primary, borderRadius: 10, paddingVertical: 8, alignItems: 'center' }} onPress={saveEdit}>
+                        <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>保存</Text>
                       </Pressable>
-                      <Pressable className="flex-1 bg-muted rounded-lg py-2 items-center active:opacity-70" onPress={() => setEditingRow(null)}>
-                        <Text className="text-muted-foreground text-sm font-bold">取消</Text>
+                      <Pressable style={{ flex: 1, backgroundColor: theme.muted, borderRadius: 10, paddingVertical: 8, alignItems: 'center' }} onPress={() => setEditingRow(null)}>
+                        <Text style={{ color: theme.sub, fontSize: 14, fontWeight: '700' }}>取消</Text>
                       </Pressable>
                     </View>
                   </View>
                 ) : (
-                  <View className="flex-row items-center">
-                    <View className="flex-1 pr-1">
-                      <Text className="text-sm font-medium text-foreground" numberOfLines={1}>{row.name || '—'}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <View style={{ flex: 1, paddingRight: 4 }}>
+                      <Text style={{ fontSize: 14, fontWeight: '500', color: theme.text }} numberOfLines={1}>{row.name || '—'}</Text>
                       {row.error
-                        ? <Text className="text-xs text-destructive" numberOfLines={1}>{row.error}</Text>
-                        : <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+                        ? <Text style={{ fontSize: 12, color: '#DE350B' }} numberOfLines={1}>{row.error}</Text>
+                        : <Text style={{ fontSize: 12, color: theme.sub }} numberOfLines={1}>
                             {[row.code, row.category_name, row.unit ? `单位:${row.unit}` : null].filter(Boolean).join(' · ')}
                           </Text>}
                     </View>
-                    <Text className="text-xs text-foreground w-16 text-right" style={{ fontVariant: ['tabular-nums'] }}>{row.stock}</Text>
-                    <Text className="text-xs w-16 text-right" style={{ fontVariant: ['tabular-nums'], color: row.unit_price != null ? theme.green : theme.faint }}>
+                    <Text style={{ fontSize: 12, color: theme.text, width: 64, textAlign: 'right', fontVariant: ['tabular-nums'] }}>{row.stock}</Text>
+                    <Text style={{ fontSize: 12, width: 64, textAlign: 'right', fontVariant: ['tabular-nums'], color: row.unit_price != null ? theme.green : theme.faint }}>
                       {row.unit_price != null ? `¥${row.unit_price}` : '—'}
                     </Text>
-                    <View className="w-10 flex-row justify-end items-center gap-1">
+                    <View style={{ width: 40, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 4 }}>
                       <Pressable hitSlop={6} onPress={() => startEdit(idx)}>
-                        <Pencil size={13} color="#1677FF" />
+                        <Pencil size={13} color={theme.primary} />
                       </Pressable>
                       {row.error
                         ? <AlertCircle size={14} color="#DE350B" />
@@ -490,13 +490,13 @@ export default function BatchImportScreen() {
 
         {parsed && rows.length > 0 && (
           <Pressable
-            className={`py-4 rounded-2xl items-center active:opacity-80 mb-8 ${validCount > 0 ? 'bg-primary' : 'bg-muted'}`}
+            style={{ paddingVertical: 16, borderRadius: 16, alignItems: 'center', marginBottom: 32, backgroundColor: validCount > 0 ? theme.primary : theme.muted }}
             onPress={handleImport}
             disabled={importing || validCount === 0}
           >
             {importing
               ? <ActivityIndicator color="#fff" />
-              : <Text className={`font-bold ${validCount > 0 ? 'text-primary-foreground' : 'text-muted-foreground'}`}>
+              : <Text style={{ fontWeight: '700', color: validCount > 0 ? '#fff' : theme.sub }}>
                   确认导入 {validCount} 件商品
                 </Text>}
           </Pressable>

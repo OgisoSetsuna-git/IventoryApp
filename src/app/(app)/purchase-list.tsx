@@ -1,46 +1,34 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Check, Minus, Plus, ShoppingCart, Trash2, X } from 'lucide-react-native';
+import { Minus, PackageCheck, Plus, Send, ShoppingCart, Trash2, Truck, X } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PressableScale } from '@/components/ui/pressable-scale';
 import { useToast } from '@/components/ui/toast';
+import { useSession } from '@/ctx';
 import type { PurchaseItem } from '@/lib/database';
 import {
-  clearDonePurchases, deletePurchaseItem,
-  getPurchaseList, markPurchaseDone, updatePurchaseQty,
+  deletePurchaseItem, getPurchaseList,
+  markPurchaseOrdered, purchaseInbound, updatePurchaseQty,
 } from '@/lib/database';
 import { haptic } from '@/lib/haptics';
+import { translateError } from '@/lib/errors';
 import { useTheme } from '@/lib/use-theme';
 
 const MONO = 'Nunito_700Bold';
 
-function formatTime(s: string): string {
-  const d = new Date(s.replace(' ', 'T'));
-  if (isNaN(d.getTime())) return s;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
+type TabKey = 'all' | 'pending' | 'ordered';
 
 export default function PurchaseListScreen() {
   const router = useRouter();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const toast = useToast();
+  const { session } = useSession();
   const [loading, setLoading] = useState(true);
-  const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [items, setItems] = useState<PurchaseItem[]>([]);
+  const [tab, setTab] = useState<TabKey>('all');
 
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -55,7 +43,16 @@ export default function PurchaseListScreen() {
   }, []));
 
   const pending = items.filter((i) => i.status === 'pending');
-  const done = items.filter((i) => i.status === 'done');
+  const ordered = items.filter((i) => i.status === 'ordered');
+  const tabs: { key: TabKey; label: string; count: number }[] = [
+    { key: 'all', label: '全部', count: pending.length + ordered.length },
+    { key: 'pending', label: '待采购', count: pending.length },
+    { key: 'ordered', label: '在途', count: ordered.length },
+  ];
+  const visible = tab === 'all' ? [...pending, ...ordered] : tab === 'pending' ? pending : ordered;
+
+  const operatorId = session?.user?.id ?? '';
+  const operatorName = session?.user?.email?.replace('@miaoda.com', '') ?? '操作员';
 
   const adjustQty = (id: string, delta: number) => {
     haptic('light');
@@ -81,63 +78,103 @@ export default function PurchaseListScreen() {
     deletePurchaseItem(id).catch(() => toast.show('删除失败', 'error'));
   };
 
-  const handleDone = (id: string) => {
-    haptic('success');
-    setItems((prev) => prev.map((it) => (it.id === id ? { ...it, status: 'done' } : it)));
-    markPurchaseDone(id).catch(() => toast.show('标记失败', 'error'));
+  /** 完成采购并入库 / 到货入库 */
+  const handleInbound = async (it: PurchaseItem, note: string) => {
+    haptic('medium');
+    try {
+      await purchaseInbound(it.id, operatorId, operatorName, note);
+      setItems((prev) => prev.filter((x) => x.id !== it.id));
+      toast.show(`已入库 ${it.suggest_qty}${it.unit ?? ''}「${it.product_name}」`, 'success');
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : '入库失败', 'error');
+    }
   };
 
-  const handleClearDone = () => {
-    if (!done.length) return;
-    setShowClearConfirm(true);
+  /** 仅标记已下单（待采购 → 在途）；失败回滚本地状态并提示具体原因 */
+  const handleOrdered = async (it: PurchaseItem) => {
+    haptic('light');
+    setItems((prev) => prev.map((x) => (x.id === it.id ? { ...x, status: 'ordered' } : x)));
+    try {
+      await markPurchaseOrdered(it.id);
+      toast.show(`「${it.product_name}」已标记下单，等待到货`, 'success');
+    } catch (e) {
+      // 回滚本地状态，避免界面与云端不一致
+      setItems((prev) => prev.map((x) => (x.id === it.id ? { ...x, status: 'pending' } : x)));
+      toast.show(translateError(e instanceof Error ? e.message : '标记失败'), 'error');
+    }
   };
 
-  const renderRow = (it: PurchaseItem, isDone: boolean) => (
-    <View key={it.id} style={{ backgroundColor: theme.card, borderRadius: 12, padding: 12, marginBottom: 10, opacity: isDone ? 0.62 : 1 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: isDone ? '#E3FCEF' : '#DEEBFF', alignItems: 'center', justifyContent: 'center' }}>
-          {isDone ? <Check size={18} color="#00875A" /> : <ShoppingCart size={18} color="#0052CC" />}
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ fontSize: 15, fontWeight: '600', color: theme.text }} numberOfLines={1}>
-            {it.product_name}
-            {isDone ? <Text style={{ fontSize: 11, color: '#00875A', fontWeight: '600' }}>  已采购</Text> : null}
-          </Text>
-          <Text style={{ fontSize: 12, color: theme.hint, marginTop: 2 }} numberOfLines={1}>
-            {it.product_code ?? ''} · 当前库存 {it.stock}{it.unit ?? ''}
-          </Text>
-        </View>
-        <Text style={{ fontSize: 11, color: theme.faint }}>{formatTime(it.created_at)}</Text>
-      </View>
-
-      {!isDone && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12, gap: 10 }}>
-          <Text style={{ fontSize: 12, color: theme.hint }}>待采购</Text>
-          <PressableScale style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: theme.muted, alignItems: 'center', justifyContent: 'center' }} onPress={() => adjustQty(it.id, -1)}>
-            <Minus size={13} color={theme.text} />
-          </PressableScale>
-          <TextInput
-            style={{ minWidth: 56, textAlign: 'center', fontSize: 15, fontWeight: '700', color: '#0052CC', fontFamily: MONO, paddingVertical: 3, borderBottomWidth: 1, borderBottomColor: theme.border }}
-            value={String(it.suggest_qty)}
-            onChangeText={(t) => setQty(it.id, t)}
-            keyboardType="number-pad"
-            maxLength={6}
-          />
-          <PressableScale style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: '#DEEBFF', alignItems: 'center', justifyContent: 'center' }} onPress={() => adjustQty(it.id, 1)}>
-            <Plus size={13} color="#0052CC" />
-          </PressableScale>
-          <View style={{ flex: 1 }} />
-          <PressableScale style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, backgroundColor: '#E3FCEF', flexDirection: 'row', alignItems: 'center', gap: 4 }} onPress={() => handleDone(it.id)}>
-            <Check size={13} color="#00875A" />
-            <Text style={{ fontSize: 12, fontWeight: '700', color: '#00875A' }}>完成</Text>
-          </PressableScale>
-          <PressableScale style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: '#FFEBE6', alignItems: 'center', justifyContent: 'center' }} onPress={() => handleDelete(it.id)}>
-            <Trash2 size={13} color="#DE350B" />
-          </PressableScale>
-        </View>
-      )}
+  const renderQtyEditor = (it: PurchaseItem) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <PressableScale style={{ width: 34, height: 34, borderRadius: 9, backgroundColor: theme.muted, alignItems: 'center', justifyContent: 'center' }} onPress={() => adjustQty(it.id, -1)}>
+        <Minus size={15} color={theme.text} />
+      </PressableScale>
+      <TextInput
+        style={{ minWidth: 58, textAlign: 'center', fontSize: 17, fontWeight: '800', color: theme.text, fontFamily: MONO, paddingVertical: 4, borderBottomWidth: 1.5, borderBottomColor: theme.border }}
+        value={String(it.suggest_qty)}
+        onChangeText={(t) => setQty(it.id, t)}
+        keyboardType="number-pad"
+        maxLength={6}
+      />
+      <PressableScale style={{ width: 34, height: 34, borderRadius: 9, backgroundColor: it.status === 'ordered' ? '#FFF3D6' : '#DEEBFF', alignItems: 'center', justifyContent: 'center' }} onPress={() => adjustQty(it.id, 1)}>
+        <Plus size={15} color={it.status === 'ordered' ? '#B25E09' : '#0052CC'} />
+      </PressableScale>
     </View>
   );
+
+  const renderCard = (it: PurchaseItem) => {
+    const isOrdered = it.status === 'ordered';
+    return (
+      <View key={it.id} style={{ backgroundColor: theme.card, borderRadius: 14, padding: 14, marginBottom: 10 }}>
+        {/* 商品行：状态点 + 名称 + 数量编辑 */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: isOrdered ? '#FF8B00' : '#DE350B' }} />
+          <Text style={{ flex: 1, fontSize: 15, fontWeight: '700', color: theme.text }} numberOfLines={1}>{it.product_name}</Text>
+          {renderQtyEditor(it)}
+        </View>
+
+        {/* 信息行 */}
+        <Text style={{ fontSize: 12, color: theme.hint, marginTop: 8 }}>
+          {isOrdered
+            ? '状态：在途'
+            : `当前库存：${it.stock}${it.unit ?? ''} · 触发阈值：${it.warning_threshold}`}
+        </Text>
+
+        {/* 操作按钮行 */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}>
+          {isOrdered ? (
+            <PressableScale
+              style={{ flex: 1, backgroundColor: '#00875A', paddingVertical: 11, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+              onPress={() => handleInbound(it, '[采购] 到货入库')}
+            >
+              <Truck size={15} color="#fff" />
+              <Text style={{ color: '#fff', fontWeight: '800', fontFamily: 'Nunito_800ExtraBold', fontSize: 14 }}>到货入库</Text>
+            </PressableScale>
+          ) : (
+            <>
+              <PressableScale
+                style={{ flex: 1.4, backgroundColor: '#0052CC', paddingVertical: 11, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                onPress={() => handleInbound(it, '[采购] 完成入库')}
+              >
+                <PackageCheck size={15} color="#fff" />
+                <Text style={{ color: '#fff', fontWeight: '800', fontFamily: 'Nunito_800ExtraBold', fontSize: 14 }} numberOfLines={1}>完成采购并入库</Text>
+              </PressableScale>
+              <PressableScale
+                style={{ flex: 1, backgroundColor: theme.card, paddingVertical: 11, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: theme.border }}
+                onPress={() => handleOrdered(it)}
+              >
+                <Send size={14} color={theme.sub} />
+                <Text style={{ color: theme.sub, fontWeight: '700', fontFamily: 'Nunito_700Bold', fontSize: 13 }} numberOfLines={1}>仅标记已下单</Text>
+              </PressableScale>
+            </>
+          )}
+          <PressableScale style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: '#FFEBE6', alignItems: 'center', justifyContent: 'center' }} onPress={() => handleDelete(it.id)}>
+            <Trash2 size={14} color="#DE350B" />
+          </PressableScale>
+        </View>
+      </View>
+    );
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -146,19 +183,34 @@ export default function PurchaseListScreen() {
         <PressableScale style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: theme.muted, alignItems: 'center', justifyContent: 'center' }} onPress={() => router.back()}>
           <X size={18} color={theme.text} />
         </PressableScale>
-        <Text style={{ fontSize: 18, fontWeight: '700', color: theme.text, flex: 1 }}>待采购清单</Text>
-        {done.length > 0 && (
-          <PressableScale style={{ paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10, backgroundColor: theme.muted }} onPress={handleClearDone}>
-            <Text style={{ fontSize: 12, fontWeight: '600', color: theme.hint }}>清空已完成</Text>
-          </PressableScale>
-        )}
+        <Text style={{ fontSize: 18, fontWeight: '700', color: theme.text, flex: 1 }}>待处理采购清单</Text>
       </View>
+
+      {/* 状态筛选 Tabs */}
+      {!loading && items.length > 0 && (
+        <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 10 }}>
+          {tabs.map((t) => {
+            const active = tab === t.key;
+            return (
+              <PressableScale
+                key={t.key}
+                style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 18, backgroundColor: active ? '#0052CC' : theme.muted }}
+                onPress={() => { haptic('light'); setTab(t.key); }}
+              >
+                <Text style={{ fontSize: 13, fontWeight: '700', color: active ? '#fff' : theme.sub }}>
+                  {t.label}({t.count})
+                </Text>
+              </PressableScale>
+            );
+          })}
+        </View>
+      )}
 
       {loading ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator size="large" color="#0052CC" />
         </View>
-      ) : items.length === 0 ? (
+      ) : pending.length + ordered.length === 0 ? (
         <EmptyState
           icon={ShoppingCart}
           title="暂无待采购商品"
@@ -166,42 +218,13 @@ export default function PurchaseListScreen() {
           actionLabel="生成补货建议"
           onAction={() => router.replace('/(app)/replenishment' as any)}
         />
+      ) : visible.length === 0 ? (
+        <EmptyState icon={ShoppingCart} title="当前分类暂无商品" description="切换上方筛选查看其它状态" />
       ) : (
         <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
-          {pending.length > 0 && (
-            <Text style={{ fontSize: 13, fontWeight: '700', color: theme.text, marginBottom: 8, marginTop: 4 }}>待采购 · {pending.length} 项</Text>
-          )}
-          {pending.map((it) => renderRow(it, false))}
-          {done.length > 0 && (
-            <Text style={{ fontSize: 13, fontWeight: '700', color: theme.hint, marginBottom: 8, marginTop: 12 }}>已完成 · {done.length} 项</Text>
-          )}
-          {done.map((it) => renderRow(it, true))}
+          {visible.map((it) => renderCard(it))}
         </ScrollView>
       )}
-
-      {/* 清空已完成确认对话框（替代 Alert，Web 兼容） */}
-      <AlertDialog open={showClearConfirm} onOpenChange={setShowClearConfirm}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>清空已完成</AlertDialogTitle>
-            <AlertDialogDescription>
-              确定删除 {done.length} 条已完成采购记录？删除后不可恢复。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel><Text>取消</Text></AlertDialogCancel>
-            <AlertDialogAction
-              onPress={() => {
-                haptic('medium');
-                setItems((prev) => prev.filter((it) => it.status !== 'done'));
-                clearDonePurchases().catch(() => toast.show('清空失败', 'error'));
-              }}
-            >
-              <Text>清空</Text>
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </View>
   );
 }

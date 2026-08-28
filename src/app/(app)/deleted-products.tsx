@@ -38,21 +38,21 @@ export default function DeletedProductsScreen() {
   };
 
   return (
-    <View className="flex-1 bg-background">
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
       {/* Header */}
-      <View className="bg-card pt-14 pb-4 px-4 flex-row items-center gap-3 shadow-sm shadow-black/5">
-        <Pressable className="w-9 h-9 bg-muted rounded-xl items-center justify-center active:opacity-70" onPress={() => router.back()}>
-          <X size={18} color="#1677FF" />
+      <View style={{ backgroundColor: theme.card, paddingTop: 56, paddingBottom: 16, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, shadowColor: theme.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 6 }}>
+        <Pressable style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: theme.muted, alignItems: 'center', justifyContent: 'center' }} onPress={() => router.back()}>
+          <X size={18} color={theme.primary} />
         </Pressable>
-        <View className="flex-1">
-          <Text className="text-xl font-bold text-foreground">已删除商品</Text>
-          <Text className="text-xs text-muted-foreground mt-0.5">30天内可恢复 · {products.length} 件</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 20, fontWeight: '700', color: theme.text }}>已删除商品</Text>
+          <Text style={{ fontSize: 12, color: theme.sub, marginTop: 2 }}>30天内可恢复 · {products.length} 件</Text>
         </View>
       </View>
 
       {loading ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color="#1677FF" size="large" />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator color={theme.primary} size="large" />
         </View>
       ) : (
         <FlatList
@@ -65,36 +65,36 @@ export default function DeletedProductsScreen() {
             const urgent = days <= 3;
             const medium = days <= 7;
             const badgeColor = urgent ? '#FF4D4F' : medium ? '#FA8C16' : theme.hint;
-            const badgeBg = urgent ? '#FFF1F0' : medium ? '#FFF7E6' : '#F5F5F5';
+            const badgeBg = urgent ? '#FFF1F0' : medium ? '#FFF7E6' : theme.muted;
             return (
-              <View className="mx-4 mb-3 bg-card rounded-2xl shadow-sm shadow-black/5 overflow-hidden">
-                <View className="flex-row items-center px-4 py-4 gap-3">
-                  <View className="w-11 h-11 bg-muted rounded-xl items-center justify-center">
-                    <Package size={20} color="#9CA3AF" />
+              <View style={{ marginHorizontal: 16, marginBottom: 12, backgroundColor: theme.card, borderRadius: 16, shadowColor: theme.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 6, overflow: 'hidden' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 16, gap: 12 }}>
+                  <View style={{ width: 44, height: 44, backgroundColor: theme.muted, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}>
+                    <Package size={20} color={theme.hint} />
                   </View>
-                  <View className="flex-1 gap-0.5">
-                    <Text className="text-foreground text-sm font-semibold line-through opacity-50">{item.name}</Text>
-                    <Text className="text-muted-foreground text-xs">{item.code}</Text>
-                    <View className="flex-row items-center gap-1 mt-1">
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={{ color: theme.text, fontSize: 14, fontWeight: '600', textDecorationLine: 'line-through', opacity: 0.5 }}>{item.name}</Text>
+                    <Text style={{ color: theme.sub, fontSize: 12 }}>{item.code}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}>
                       <Trash2 size={10} color={badgeColor} />
-                      <View className="rounded-full px-2 py-0.5" style={{ backgroundColor: badgeBg }}>
-                        <Text className="text-xs font-semibold" style={{ color: badgeColor }}>
+                      <View style={{ borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: badgeBg }}>
+                        <Text style={{ fontSize: 12, fontWeight: '600', color: badgeColor }}>
                           {days > 0 ? `${days}天后清除` : '即将清除'}
                         </Text>
                       </View>
                     </View>
                   </View>
                   <Pressable
-                    className="flex-row items-center gap-1.5 bg-blue-50 px-3 py-2.5 rounded-xl active:opacity-70"
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.primaryBg, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12 }}
                     onPress={() => handleRestore(item.id)}
                     disabled={restoring === item.id}
                     accessibilityLabel={`恢复${item.name}`}
                   >
                     {restoring === item.id
-                      ? <ActivityIndicator size="small" color="#1677FF" />
+                      ? <ActivityIndicator size="small" color={theme.primary} />
                       : <>
-                          <RotateCcw size={13} color="#1677FF" />
-                          <Text className="text-primary text-xs font-bold">恢复</Text>
+                          <RotateCcw size={13} color={theme.primary} />
+                          <Text style={{ color: theme.primary, fontSize: 12, fontWeight: '700' }}>恢复</Text>
                         </>}
                   </Pressable>
                 </View>
@@ -102,12 +102,12 @@ export default function DeletedProductsScreen() {
             );
           }}
           ListEmptyComponent={
-            <View className="flex-1 items-center justify-center py-24 gap-3">
-              <View className="w-20 h-20 bg-green-50 rounded-full items-center justify-center">
-                <CheckCircle size={40} color="#22C55E" />
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 96, gap: 12 }}>
+              <View style={{ width: 80, height: 80, backgroundColor: theme.greenBg, borderRadius: 40, alignItems: 'center', justifyContent: 'center' }}>
+                <CheckCircle size={40} color={theme.green} />
               </View>
-              <Text className="text-foreground text-base font-semibold mt-1">回收站为空</Text>
-              <Text className="text-muted-foreground text-sm">没有已删除的商品</Text>
+              <Text style={{ color: theme.text, fontSize: 16, fontWeight: '600', marginTop: 4 }}>回收站为空</Text>
+              <Text style={{ color: theme.sub, fontSize: 14 }}>没有已删除的商品</Text>
             </View>
           }
         />

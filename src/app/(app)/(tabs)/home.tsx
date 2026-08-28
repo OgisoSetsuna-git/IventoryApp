@@ -326,8 +326,8 @@ export default function HomeScreen() {
           !loading && (
             <View style={{ paddingHorizontal: 16, paddingTop: 18 }}>
               <View style={{ backgroundColor: theme.card, borderRadius: 18, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12, shadowColor: theme.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 8 }}>
-                <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: '#E3FCEF', alignItems: 'center', justifyContent: 'center' }}>
-                  <CheckCircle2 size={22} color="#00875A" />
+                <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: theme.greenBg, alignItems: 'center', justifyContent: 'center' }}>
+                  <CheckCircle2 size={22} color={theme.green} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ fontSize: 16, fontWeight: '700', color: theme.text }}>库存状态良好</Text>

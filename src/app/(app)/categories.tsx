@@ -1,10 +1,17 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Check, Pencil, Plus, Search, Trash2, X } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import {ActivityIndicator,FlatList, 
-  KeyboardAvoidingView,Pressable, Text, TextInput, 
-  View, 
-} from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, Text, TextInput, View } from 'react-native';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { createCategory, deleteCategory, getCategories, updateCategory } from '@/lib/database';
 import { useTheme } from '@/lib/use-theme';
 import type { Category } from '@/types';
@@ -21,6 +28,9 @@ export default function CategoriesScreen() {
   const [showAdd, setShowAdd] = useState(false);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  /** 待确认删除的分类（防止误删） */
+  const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const reload = async () => {
     setCategories(await getCategories());
@@ -56,11 +66,15 @@ export default function CategoriesScreen() {
 
   const handleDelete = async (id: string) => {
     setError('');
+    setDeleting(true);
     try {
       await deleteCategory(id);
       await reload();
     } catch (e: any) {
       setError(e.message);
+    } finally {
+      setDeleting(false);
+      setDeleteTarget(null);
     }
   };
 
@@ -70,16 +84,16 @@ export default function CategoriesScreen() {
   return (
     <KeyboardAvoidingView
       behavior={process.env.EXPO_OS === 'ios' ? 'padding' : 'height'}
-      className="flex-1 bg-background"
+      style={{ flex: 1, backgroundColor: theme.bg }}
     >
       {/* Header */}
-      <View className="bg-card pt-14 pb-4 px-4 flex-row items-center gap-3 shadow-sm shadow-black/5">
-        <Pressable className="w-9 h-9 bg-muted rounded-xl items-center justify-center active:opacity-70" onPress={() => router.back()}>
-          <X size={18} color="#1677FF" />
+      <View style={{ backgroundColor: theme.card, paddingTop: 56, paddingBottom: 16, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12, shadowColor: theme.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 6 }}>
+        <Pressable style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: theme.muted, alignItems: 'center', justifyContent: 'center' }} onPress={() => router.back()}>
+          <X size={18} color={theme.primary} />
         </Pressable>
-        <Text className="text-xl font-bold text-foreground flex-1">分类管理</Text>
+        <Text style={{ fontSize: 20, fontWeight: '700', color: theme.text, flex: 1 }}>分类管理</Text>
         <Pressable
-          className="w-9 h-9 bg-primary rounded-xl items-center justify-center active:opacity-80"
+          style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: theme.primary, alignItems: 'center', justifyContent: 'center' }}
           onPress={() => { setShowAdd(true); setError(''); }}
         >
           <Plus size={18} color="#fff" />
@@ -87,54 +101,54 @@ export default function CategoriesScreen() {
       </View>
 
       {/* 分类搜索 */}
-      <View className="mx-4 mt-3 flex-row items-center bg-muted rounded-xl px-3 gap-2">
-        <Search size={15} color="#9CA3AF" />
+      <View style={{ marginHorizontal: 16, marginTop: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: theme.muted, borderRadius: 12, paddingHorizontal: 12, gap: 8 }}>
+        <Search size={15} color={theme.hint} />
         <TextInput
-          className="flex-1 py-2.5 text-sm text-foreground"
+          style={{ flex: 1, paddingVertical: 10, fontSize: 14, color: theme.text }}
           placeholder="搜索分类..."
-          placeholderTextColor="#9CA3AF"
+          placeholderTextColor={theme.hint}
           value={search}
           onChangeText={setSearch}
           returnKeyType="search"
         />
         {search.length > 0 && (
-          <Pressable onPress={() => setSearch('')} hitSlop={8} className="p-1">
-            <X size={14} color="#9CA3AF" />
+          <Pressable onPress={() => setSearch('')} hitSlop={8} style={{ padding: 4 }}>
+            <X size={14} color={theme.hint} />
           </Pressable>
         )}
       </View>
 
       {/* Add new category */}
       {showAdd && (
-        <View className="mx-4 mt-4 bg-card rounded-2xl px-4 py-3 flex-row items-center gap-2 shadow-sm shadow-black/5">
+        <View style={{ marginHorizontal: 16, marginTop: 16, backgroundColor: theme.card, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 8, shadowColor: theme.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 6 }}>
           <TextInput
-            className="flex-1 text-foreground text-base font-medium"
+            style={{ flex: 1, color: theme.text, fontSize: 16, fontWeight: '500' }}
             placeholder="输入分类名称..."
-            placeholderTextColor="#9CA3AF"
+            placeholderTextColor={theme.hint}
             value={newName}
             onChangeText={setNewName}
             autoFocus
             returnKeyType="done"
             onSubmitEditing={handleAdd}
           />
-          <Pressable onPress={() => { setShowAdd(false); setNewName(''); setError(''); }} className="p-1.5">
-            <X size={16} color="#9CA3AF" />
+          <Pressable onPress={() => { setShowAdd(false); setNewName(''); setError(''); }} style={{ padding: 6 }}>
+            <X size={16} color={theme.hint} />
           </Pressable>
-          <Pressable className="bg-primary rounded-xl px-4 py-2" onPress={handleAdd}>
-            <Text className="text-white text-sm font-bold">添加</Text>
+          <Pressable style={{ backgroundColor: theme.primary, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8 }} onPress={handleAdd}>
+            <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>添加</Text>
           </Pressable>
         </View>
       )}
 
       {!!error && (
-        <View className="mx-4 mt-2 bg-red-50 rounded-xl px-4 py-2 border-l-4 border-destructive">
-          <Text className="text-destructive text-xs">{error}</Text>
+        <View style={{ marginHorizontal: 16, marginTop: 8, backgroundColor: '#FFF1F0', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 8, borderLeftWidth: 4, borderLeftColor: '#DE350B' }}>
+          <Text style={{ color: '#DE350B', fontSize: 12 }}>{error}</Text>
         </View>
       )}
 
       {loading ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color="#1677FF" size="large" />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator color={theme.primary} size="large" />
         </View>
       ) : (
         <FlatList
@@ -143,14 +157,14 @@ export default function CategoriesScreen() {
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{ paddingTop: 16, paddingBottom: 40 }}
           ListEmptyComponent={
-            <View className="items-center py-20 gap-3">
-              <View className="w-16 h-16 rounded-full bg-muted items-center justify-center">
-                <Plus size={28} color="#9CA3AF" />
+            <View style={{ alignItems: 'center', paddingVertical: 80, gap: 12 }}>
+              <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: theme.muted, alignItems: 'center', justifyContent: 'center' }}>
+                <Plus size={28} color={theme.hint} />
               </View>
-              <Text className="text-foreground font-semibold text-base">
+              <Text style={{ color: theme.text, fontWeight: '600', fontSize: 16 }}>
                 {q ? '未找到相关分类' : '暂无分类'}
               </Text>
-              <Text className="text-muted-foreground text-sm">
+              <Text style={{ color: theme.sub, fontSize: 14 }}>
                 {q ? '换个关键词试试' : '点击右上角 + 新建分类'}
               </Text>
             </View>
@@ -159,43 +173,43 @@ export default function CategoriesScreen() {
             const colors = ['#1677FF', '#7C3AED', '#059669', '#D97706', '#DC2626', '#0891B2'];
             const dotColor = colors[index % colors.length];
             return (
-              <View className={`mx-4 bg-card rounded-2xl shadow-sm shadow-black/5 ${index > 0 ? 'mt-3' : ''} overflow-hidden`}>
-                <View className="flex-row items-center px-4 py-4 gap-3">
+              <View style={{ marginHorizontal: 16, backgroundColor: theme.card, borderRadius: 16, shadowColor: theme.shadow, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 6, marginTop: index > 0 ? 12 : 0, overflow: 'hidden' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 16, gap: 12 }}>
                   {/* Colored indicator */}
-                  <View className="w-8 h-8 rounded-xl items-center justify-center" style={{ backgroundColor: dotColor + '18' }}>
-                    <View className="w-3 h-3 rounded-full" style={{ backgroundColor: dotColor }} />
+                  <View style={{ width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: dotColor + '18' }}>
+                    <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: dotColor }} />
                   </View>
 
                   {editingId === item.id ? (
                     <>
                       <TextInput
-                        className="flex-1 text-foreground text-base font-medium"
+                        style={{ flex: 1, color: theme.text, fontSize: 16, fontWeight: '500' }}
                         value={editName}
                         onChangeText={setEditName}
                         autoFocus
                         returnKeyType="done"
                         onSubmitEditing={() => handleUpdate(item.id)}
                       />
-                      <Pressable className="w-8 h-8 rounded-lg bg-muted items-center justify-center" onPress={() => setEditingId(null)}>
-                        <X size={14} color="#9CA3AF" />
+                      <Pressable style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: theme.muted, alignItems: 'center', justifyContent: 'center' }} onPress={() => setEditingId(null)}>
+                        <X size={14} color={theme.hint} />
                       </Pressable>
-                      <Pressable className="w-8 h-8 rounded-lg bg-primary items-center justify-center" onPress={() => handleUpdate(item.id)}>
+                      <Pressable style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: theme.primary, alignItems: 'center', justifyContent: 'center' }} onPress={() => handleUpdate(item.id)}>
                         <Check size={14} color="#fff" />
                       </Pressable>
                     </>
                   ) : (
                     <>
-                      <Text className="flex-1 text-foreground text-base font-semibold">{item.name}</Text>
+                      <Text style={{ flex: 1, color: theme.text, fontSize: 16, fontWeight: '600' }}>{item.name}</Text>
                       <Pressable
-                        className="w-8 h-8 rounded-lg bg-muted items-center justify-center active:opacity-70"
+                        style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: theme.muted, alignItems: 'center', justifyContent: 'center' }}
                         onPress={() => { setEditingId(item.id); setEditName(item.name); setError(''); }}
                         accessibilityLabel={`编辑${item.name}`}
                       >
                         <Pencil size={14} color={theme.sub} />
                       </Pressable>
                       <Pressable
-                        className="w-8 h-8 rounded-lg bg-red-50 items-center justify-center ml-1 active:opacity-70"
-                        onPress={() => handleDelete(item.id)}
+                        style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: '#FFEBE6', alignItems: 'center', justifyContent: 'center', marginLeft: 4 }}
+                        onPress={() => setDeleteTarget(item)}
                         accessibilityLabel={`删除${item.name}`}
                       >
                         <Trash2 size={14} color="#FF4D4F" />
@@ -208,6 +222,29 @@ export default function CategoriesScreen() {
           }}
         />
       )}
+
+      {/* 删除分类确认（防止误删） */}
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => { if (!open && !deleting) setDeleteTarget(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>删除分类</AlertDialogTitle>
+            <AlertDialogDescription>
+              确定删除分类「{deleteTarget?.name ?? ''}」？{'\n'}
+              该分类下存在商品时将无法删除；删除后可在商品列表中继续使用，不会影响已有商品。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel><Text>取消</Text></AlertDialogCancel>
+            <AlertDialogAction
+              style={{ backgroundColor: '#DE350B' }}
+              disabled={deleting}
+              onPress={() => deleteTarget && handleDelete(deleteTarget.id)}
+            >
+              <Text style={{ color: '#fff' }}>{deleting ? '删除中...' : '删除'}</Text>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </KeyboardAvoidingView>
   );
 }

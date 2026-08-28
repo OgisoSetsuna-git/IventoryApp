@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { Text, View } from 'react-native';
 import { PressableScale } from './pressable-scale';
+import { useTheme } from '@/lib/use-theme';
 
 interface Props {
   icon: LucideIcon;
@@ -10,8 +11,9 @@ interface Props {
   onAction?: () => void;
 }
 
-// 极简空状态：单色线框图形 + 主操作按钮
+// 极简空状态：单色线框图形 + 主操作按钮（主题色适配浅色/黑暗模式）
 export function EmptyState({ icon: Icon, title, description, actionLabel, onAction }: Props) {
+  const theme = useTheme();
   return (
     <View style={{ alignItems: 'center', paddingVertical: 48, paddingHorizontal: 24 }}>
       <View
@@ -20,19 +22,19 @@ export function EmptyState({ icon: Icon, title, description, actionLabel, onActi
           height: 72,
           borderRadius: 36,
           borderWidth: 2,
-          borderColor: '#DFE1E6',
+          borderColor: theme.border,
           alignItems: 'center',
           justifyContent: 'center',
           marginBottom: 16,
         }}
       >
-        <Icon size={32} color="#97A0AF" strokeWidth={1.5} />
+        <Icon size={32} color={theme.hint} strokeWidth={1.5} />
       </View>
-      <Text style={{ fontSize: 15, fontWeight: '600', color: '#172B4D', textAlign: 'center' }}>
+      <Text style={{ fontSize: 15, fontWeight: '600', color: theme.text, textAlign: 'center' }}>
         {title}
       </Text>
       {description ? (
-        <Text style={{ fontSize: 13, color: '#6B778C', textAlign: 'center', marginTop: 6, lineHeight: 18 }}>
+        <Text style={{ fontSize: 13, color: theme.sub, textAlign: 'center', marginTop: 6, lineHeight: 18 }}>
           {description}
         </Text>
       ) : null}
@@ -41,7 +43,7 @@ export function EmptyState({ icon: Icon, title, description, actionLabel, onActi
           onPress={onAction}
           style={{
             marginTop: 18,
-            backgroundColor: '#0052CC',
+            backgroundColor: theme.primary,
             paddingHorizontal: 22,
             paddingVertical: 11,
             borderRadius: 8,

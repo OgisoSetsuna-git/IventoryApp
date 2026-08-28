@@ -5,7 +5,7 @@ import { ArrowDownCircle, ChevronRight, Inbox, Package, ScanLine, Search, X } fr
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, KeyboardAvoidingView,Modal,Platform,Pressable, ScrollView, Text, TextInput, 
-  View, 
+  useWindowDimensions, View, 
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '@/client/supabase';
@@ -51,6 +51,7 @@ export default function InboundScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const scannedRef = useRef(false);
   const insets = useSafeAreaInsets();
+  const { width: winWidth } = useWindowDimensions();
   const keyboardHeight = useKeyboardHeight();
   const scrollRef = useRef<ScrollView>(null);
 
@@ -254,18 +255,18 @@ export default function InboundScreen() {
           <View style={{ marginHorizontal: 16, marginTop: 12, backgroundColor: theme.card, borderRadius: 14, padding: 14 }}>
             <Text style={{ fontSize: 12, fontWeight: '600', color: theme.hint, letterSpacing: 1, alignSelf: 'flex-start', marginBottom: 10 }}>入库数量</Text>
             <StepperInput compact value={qty} min={1} onChange={setQty} quickSteps={[]} />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10, justifyContent: 'center' }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12, justifyContent: 'center' }}>
               {QUICK_STEPS.map((n) => {
                 const disabled = qty - n < 1;
                 return (
-                  <PressableScale key={-n} disabled={disabled} style={{ paddingHorizontal: 11, paddingVertical: 5, borderRadius: 8, backgroundColor: '#F0F2F5', opacity: disabled ? 0.35 : 1 }} onPress={() => { haptic('light'); setQty(Math.max(1, qty - n)); }}>
-                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#6B778C', fontFamily: MONO, fontVariant: ['tabular-nums'] }}>-{n}</Text>
+                  <PressableScale key={-n} disabled={disabled} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, backgroundColor: theme.muted, opacity: disabled ? 0.35 : 1 }} onPress={() => { haptic('light'); setQty(Math.max(1, qty - n)); }}>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: theme.sub, fontFamily: MONO, fontVariant: ['tabular-nums'] }}>-{n}</Text>
                   </PressableScale>
                 );
               })}
               {QUICK_STEPS.map((n) => (
-                <PressableScale key={n} style={{ paddingHorizontal: 11, paddingVertical: 5, borderRadius: 8, backgroundColor: '#DEEBFF' }} onPress={() => { haptic('light'); setQty(qty + n); }}>
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#0052CC', fontFamily: MONO, fontVariant: ['tabular-nums'] }}>+{n}</Text>
+                <PressableScale key={n} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, backgroundColor: theme.primaryBg }} onPress={() => { haptic('light'); setQty(qty + n); }}>
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: theme.primary, fontFamily: MONO, fontVariant: ['tabular-nums'] }}>+{n}</Text>
                 </PressableScale>
               ))}
             </View>
@@ -306,17 +307,17 @@ export default function InboundScreen() {
       {/* 底部固定操作区：键盘弹出时自动上移让位 */}
       {step === 2 && (
         <View style={{ backgroundColor: theme.card, borderTopWidth: 0.5, borderTopColor: theme.divider, paddingHorizontal: 16, paddingTop: 12, paddingBottom: insets.bottom + 16 + keyboardHeight, shadowColor: theme.shadow, shadowOffset: { width: 0, height: -2 }, shadowOpacity: 0.06, shadowRadius: 8 }}>
-          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-            <PressableScale style={{ backgroundColor: theme.muted, paddingHorizontal: 16, paddingVertical: 11, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }} onPress={handleContinue}>
-              <Text style={{ color: theme.sub, fontWeight: '700', fontFamily: 'Nunito_700Bold', fontSize: 13 }}>继续添加</Text>
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'stretch' }}>
+            <PressableScale style={{ flex: 0.8, backgroundColor: theme.muted, paddingVertical: 14, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }} onPress={handleContinue}>
+              <Text style={{ color: theme.sub, fontWeight: '700', fontFamily: 'Nunito_700Bold', fontSize: 13 }} numberOfLines={1}>继续添加</Text>
             </PressableScale>
             <AlertDialog open={showConfirm} onOpenChange={setShowConfirm}>
-              <PressableScale style={{ flex: 1, backgroundColor: '#0052CC', paddingVertical: 13, borderRadius: 12, alignItems: 'center', justifyContent: 'center', shadowColor: '#0052CC', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.35, shadowRadius: 8 }} onPress={() => setShowConfirm(true)}>
-                <Text style={{ color: '#fff', fontWeight: '800', fontFamily: 'Nunito_800ExtraBold', fontSize: 14 }}>确认入库 {qty} {selected?.unit}</Text>
+              <PressableScale style={{ flex: 2, backgroundColor: '#0052CC', paddingVertical: 15, borderRadius: 12, alignItems: 'center', justifyContent: 'center', shadowColor: '#0052CC', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.35, shadowRadius: 8 }} onPress={() => setShowConfirm(true)}>
+                <Text style={{ color: '#fff', fontWeight: '800', fontFamily: 'Nunito_800ExtraBold', fontSize: 13 }} numberOfLines={1}>确认入库 {qty} {selected?.unit}</Text>
               </PressableScale>
 
-              {/* 确认入库对话框（加宽 + 内容突出） */}
-              <AlertDialogContent className="w-[92%] gap-0 rounded-2xl p-0">
+              {/* 确认入库对话框（像素宽度：百分比宽度会被动画容器吃掉，必须显式给宽） */}
+              <AlertDialogContent className="gap-0 rounded-2xl p-0" style={{ width: Math.min(winWidth - 32, 430) }}>
                 <View style={{ padding: 20, paddingBottom: 16 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
                     <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: '#DEEBFF', alignItems: 'center', justifyContent: 'center' }}>
@@ -353,10 +354,10 @@ export default function InboundScreen() {
                 </View>
                 <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 20, paddingBottom: 20 }}>
                   <PressableScale style={{ flex: 1, backgroundColor: theme.muted, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }} onPress={() => setShowConfirm(false)}>
-                    <Text style={{ color: theme.sub, fontWeight: '700', fontFamily: 'Nunito_700Bold', fontSize: 15 }}>取消</Text>
+                    <Text style={{ color: theme.sub, fontWeight: '700', fontFamily: 'Nunito_700Bold', fontSize: 15 }} numberOfLines={1}>取消</Text>
                   </PressableScale>
                   <PressableScale style={{ flex: 1.6, backgroundColor: '#0052CC', height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', shadowColor: '#0052CC', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.3, shadowRadius: 8 }} onPress={handleConfirm} disabled={submitting}>
-                    {submitting ? <ActivityIndicator size="small" color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '800', fontFamily: 'Nunito_800ExtraBold', fontSize: 15 }}>确认入库</Text>}
+                    {submitting ? <ActivityIndicator size="small" color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '800', fontFamily: 'Nunito_800ExtraBold', fontSize: 15 }} numberOfLines={1}>确认入库</Text>}
                   </PressableScale>
                 </View>
               </AlertDialogContent>

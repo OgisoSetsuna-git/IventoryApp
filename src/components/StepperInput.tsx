@@ -98,7 +98,7 @@ export default function StepperInput({
           disabled={!canDecrease}
           accessibilityLabel="减少数量"
         >
-          <Minus size={compact ? 18 : 20} color={canDecrease ? theme.primary : theme.hint} />
+          <Minus size={compact ? 18 : 20} color={canDecrease ? theme.primary : theme.sub} />
         </Pressable>
 
         {editing ? (
@@ -155,7 +155,7 @@ export default function StepperInput({
           disabled={!canIncrease}
           accessibilityLabel="增加数量"
         >
-          <Plus size={compact ? 18 : 20} color={canIncrease ? theme.primary : theme.hint} />
+          <Plus size={compact ? 18 : 20} color={canIncrease ? theme.primary : theme.sub} />
         </Pressable>
       </View>
 

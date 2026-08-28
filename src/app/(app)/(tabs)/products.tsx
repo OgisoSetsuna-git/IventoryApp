@@ -92,8 +92,8 @@ function ProductRow({
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 12,
-        paddingVertical: 12,
-        minHeight: 76,
+        paddingVertical: 14,
+        minHeight: 92,
         backgroundColor: theme.card,
         borderLeftWidth: isZero ? 3 : 0,
         borderLeftColor: '#DE350B',
@@ -101,17 +101,17 @@ function ProductRow({
         borderBottomColor: theme.divider,
       }}
     >
-      <View style={{ width: 56, height: 56, borderRadius: 10, overflow: 'hidden', marginRight: 10, backgroundColor: '#F0F4FF', flexShrink: 0 }}>
+      <View style={{ width: 64, height: 64, borderRadius: 12, overflow: 'hidden', marginRight: 12, backgroundColor: '#F0F4FF', flexShrink: 0 }}>
         {item.image_url ? (
-          <Image source={{ uri: item.image_url }} style={{ width: 56, height: 56 }} contentFit="cover" />
+          <Image source={{ uri: item.image_url }} style={{ width: 64, height: 64 }} contentFit="cover" />
         ) : (
-          <View style={{ width: 56, height: 56, alignItems: 'center', justifyContent: 'center' }}>
-            <Package size={24} color="#93C5FD" />
+          <View style={{ width: 64, height: 64, alignItems: 'center', justifyContent: 'center' }}>
+            <Package size={28} color="#93C5FD" />
           </View>
         )}
       </View>
       <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
-        <Text style={{ fontSize: 14, fontWeight: '600', color: theme.text }} numberOfLines={1}>{item.name}</Text>
+        <Text style={{ fontSize: 15, fontWeight: '600', color: theme.text }} numberOfLines={1}>{item.name}</Text>
         <Text style={{ fontSize: 11, color: theme.hint, marginTop: 2 }} numberOfLines={1}>{item.code}</Text>
         {/* 库存状况徽标 */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6, alignSelf: 'flex-start', backgroundColor: STATUS_BG[status], borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1 }}>
@@ -122,22 +122,23 @@ function ProductRow({
           )}
         </View>
       </View>
-      {/* 右侧：库存（大号）+ 单价（突出）+ 预警/总值（次要） */}
+      {/* 右侧：金额突出（单价大字）→ 总值 → 库存（状态色） */}
       <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4 }}>
-          <Text style={{ fontSize: 22, fontWeight: '800', color: stockColor, fontFamily: 'Nunito_800ExtraBold', fontVariant: ['tabular-nums'] }}>{item.stock}</Text>
-          <Text style={{ fontSize: 11, color: theme.hint }}>{item.unit}</Text>
-        </View>
         {item.unit_price != null && (
-          <Text style={{ fontSize: 13, fontWeight: '700', color: theme.green, fontFamily: 'Nunito_700Bold', marginTop: 2, fontVariant: ['tabular-nums'] }}>
-            ¥{item.unit_price % 1 === 0 ? item.unit_price : item.unit_price.toFixed(2)}/{item.unit}
+          <Text style={{ fontSize: 18, fontWeight: '800', color: theme.green, fontFamily: 'Nunito_800ExtraBold', fontVariant: ['tabular-nums'] }}>
+            ¥{item.unit_price % 1 === 0 ? item.unit_price : item.unit_price.toFixed(2)}
+            <Text style={{ fontSize: 11, fontWeight: '600', fontFamily: 'Nunito_600SemiBold' }}>/{item.unit}</Text>
           </Text>
         )}
         {item.unit_price != null && item.stock > 0 && (
           <Text style={{ fontSize: 10, color: theme.faint, marginTop: 2 }}>
-            总值 <Text style={{ fontFamily: 'Nunito_700Bold', fontVariant: ['tabular-nums'], color: '#0052CC' }}>¥{(item.unit_price * item.stock).toLocaleString('zh-CN', { maximumFractionDigits: 0 })}</Text>
+            总值 <Text style={{ fontFamily: 'Nunito_700Bold', fontVariant: ['tabular-nums'], color: theme.primary }}>¥{(item.unit_price * item.stock).toLocaleString('zh-CN', { maximumFractionDigits: 0 })}</Text>
           </Text>
         )}
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 3, marginTop: 2 }}>
+          <Text style={{ fontSize: 16, fontWeight: '800', color: stockColor, fontFamily: 'Nunito_800ExtraBold', fontVariant: ['tabular-nums'] }}>{item.stock}</Text>
+          <Text style={{ fontSize: 10, color: theme.hint }}>{item.unit}</Text>
+        </View>
       </View>
     </Pressable>
   );

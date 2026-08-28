@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SQLite from 'expo-sqlite';
 
 // ============================================================
@@ -20,6 +21,9 @@ export const ALL_TABLES: TableName[] = [
   'categories', 'products', 'stock_logs',
   'inventory_sessions', 'inventory_items', 'purchase_list',
 ];
+
+/** 同步引擎的增量水位线键（退出登录时需一并清除，强制下次全量） */
+export const SYNC_WATERMARK_KEYS = ['xuli_sync_last_at', 'xuli_sync_last_full_at'] as const;
 
 /** 同步队列操作：按顺序冲刷到云端 */
 export interface QueueOp {
@@ -211,6 +215,51 @@ function pickKnownColumns(row: Record<string, unknown>, known: Set<string>): str
   return Object.keys(row).filter((c) => known.has(c));
 }
 
+/**
+ * 批量写入：按列结构分组，每组预编译一次 SQL 后循环绑定参数执行。
+ * 相比逐行 runAsync（每行解析一次 SQL），大数据量写入速度提升明显
+ * （上万行从数秒级降到 1 秒内）。
+ */
+async function writeRows(
+  db: SQLite.SQLiteDatabase,
+  table: string,
+  rows: Record<string, unknown>[],
+  known: Set<string>
+): Promise<void> {
+  if (!rows.length) return;
+  // 行之间列集合可能不同（老版本本地库缺列），按列签名分组
+  const groups = new Map<string, { cols: string[]; rows: Record<string, unknown>[] }>();
+  for (const row of rows) {
+    const cols = pickKnownColumns(row, known).filter((c) => row[c] !== undefined);
+    if (!cols.length) continue;
+    const key = cols.join(',');
+    let g = groups.get(key);
+    if (!g) {
+      g = { cols, rows: [] };
+      groups.set(key, g);
+    }
+    g.rows.push(row);
+  }
+  for (const g of groups.values()) {
+    const stmt = await db.prepareAsync(
+      `INSERT OR REPLACE INTO ${table} (${g.cols.join(',')}) VALUES (${g.cols.map(() => '?').join(',')})`
+    );
+    try {
+      for (const row of g.rows) {
+        const vals = g.cols.map((c) => {
+          const v = row[c];
+          if (v === null || v === undefined) return null;
+          if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') return v;
+          return String(v);
+        });
+        await stmt.executeAsync(vals as SQLite.SQLiteBindValue[]);
+      }
+    } finally {
+      await stmt.finalizeAsync();
+    }
+  }
+}
+
 /** 整行写入（存在则覆盖） */
 export async function tablePut(table: TableName, rows: Record<string, unknown>[]): Promise<void> {
   if (!rows.length) return;
@@ -227,19 +276,7 @@ export async function tablePut(table: TableName, rows: Record<string, unknown>[]
   const db = await dbReady!;
   const known = await getTableColumns(table);
   await db.withTransactionAsync(async () => {
-    for (const row of rows) {
-      const cols = pickKnownColumns(row, known);
-      const vals = cols.map((c) => {
-        const v = row[c];
-        if (v === null || v === undefined) return null;
-        if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') return v;
-        return String(v);
-      });
-      await db.runAsync(
-        `INSERT OR REPLACE INTO ${table} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`,
-        vals as SQLite.SQLiteBindValue[]
-      );
-    }
+    await writeRows(db, table, rows, known);
   });
 }
 
@@ -271,7 +308,7 @@ export async function tableClear(tables: TableName[]): Promise<void> {
   await db.execAsync(tables.map((t) => `DELETE FROM ${t};`).join(''));
 }
 
-/** 用云端数据整体替换本地表（同步拉取后调用） */
+/** 用云端数据整体替换本地表（每日全量校准时调用） */
 export async function replaceAll(data: Partial<Record<TableName, Record<string, unknown>[]>>): Promise<void> {
   if (isWeb) {
     const store = loadWeb();
@@ -286,20 +323,9 @@ export async function replaceAll(data: Partial<Record<TableName, Record<string, 
     for (const t of ALL_TABLES) {
       await db.runAsync(`DELETE FROM ${t}`);
       const rows = data[t] ?? [];
+      if (!rows.length) continue;
       const known = await getTableColumns(t);
-      for (const row of rows) {
-        const cols = pickKnownColumns(row, known).filter((c) => row[c] !== undefined);
-        const vals = cols.map((c) => {
-          const v = row[c];
-          if (v === null || v === undefined) return null;
-          if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') return v;
-          return String(v);
-        });
-        await db.runAsync(
-          `INSERT OR REPLACE INTO ${t} (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`,
-          vals as SQLite.SQLiteBindValue[]
-        );
-      }
+      await writeRows(db, t, rows, known);
     }
   });
 }
@@ -365,8 +391,11 @@ export async function resetLocal(): Promise<void> {
   if (isWeb) {
     webDb = null;
     localStorage.removeItem(WEB_KEY);
-    return;
+  } else {
+    const db = await dbReady!;
+    await db.execAsync([...ALL_TABLES.map((t) => `DELETE FROM ${t};`), 'DELETE FROM sync_queue;'].join(''));
   }
-  const db = await dbReady!;
-  await db.execAsync([...ALL_TABLES.map((t) => `DELETE FROM ${t};`), 'DELETE FROM sync_queue;'].join(''));
+  // 同步水位线一并清除：换账号后首次同步必须全量，
+  // 否则新账号只会拉到增量数据，本地缓存残缺
+  await Promise.all(SYNC_WATERMARK_KEYS.map((k) => AsyncStorage.removeItem(k).catch(() => {})));
 }

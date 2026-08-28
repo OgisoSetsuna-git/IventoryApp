@@ -31,6 +31,9 @@ export function translateError(message: string | null | undefined): string {
     return '没有操作权限，请联系管理员';
   }
   // ---- 数据类 ----
+  if (/check constraint|violates check/i.test(m)) {
+    return '数据状态不符合规则（云端约束未更新？），请检查后重试';
+  }
   if (/function .* does not exist/i.test(m)) {
     return '云端服务不可用，请检查数据库配置或联系管理员';
   }

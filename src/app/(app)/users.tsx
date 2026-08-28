@@ -333,7 +333,7 @@ export default function UsersScreen() {
             <AlertDialogCancel>
               <Text style={{ color: '#172B4D', fontWeight: '700' }}>取消</Text>
             </AlertDialogCancel>
-            <AlertDialogAction onPress={handleDeleteUser} disabled={deleting} className="bg-[#DE350B]">
+            <AlertDialogAction onPress={handleDeleteUser} disabled={deleting} style={{ backgroundColor: '#DE350B' }}>
               {deleting
                 ? <ActivityIndicator size="small" color="#fff" />
                 : <Text style={{ color: '#fff', fontWeight: '700' }}>确认删除</Text>}

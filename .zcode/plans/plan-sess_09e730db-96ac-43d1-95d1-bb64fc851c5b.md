@@ -1,62 +1,37 @@
-# 安全加固与数据一致性修复方案
+# 八项修复方案
 
-## 审计发现的严重问题（按优先级）
+## 1. "标记已下单"提示失败（purchase-list.tsx + errors.ts）
+- **根因**：云端 `purchase_list.status` 的 CHECK 约束尚未放行 `ordered`（需要先执行迁移 **00010**）。代码层面同时加固：
+  - `handleOrdered` 失败时**回滚本地状态**（不再显示为在途）+ toast 显示具体错误（`translateError`）；
+  - `errors.ts` 增加 CHECK 约束错误的中文翻译（"数据状态不符合规则…"）。
 
-| # | 问题 | 风险等级 |
-|---|------|---------|
-| 1 | 任意注册用户可硬删除全部商品/分类/操作日志（00007 放宽了 RLS） | 严重 |
-| 2 | 库存 RPC（perform_inbound/outbound）缺少 `REVOKE FROM anon`，未登录即可调用改库存 | 严重 |
-| 3 | App 回前台刷新登录态失败（如断网）→ 直接登出并清空本地库+同步队列，离线操作丢失 | 严重 |
-| 4 | 同步队列业务失败的操作永不清除，每次同步无限重试，待同步数卡死不归零 | 高 |
-| 5 | Web 端"记住密码"把明文密码写入 localStorage，XSS/共用电脑可窃取 | 高 |
-| 6 | 库存 RPC 不校验操作人，可伪造他人入库/出库记录 | 高 |
-| 7 | 离线 upsert 无冲突检测，旧数据可静默覆盖云端新数据 | 中 |
-| 8 | 商品图片存储桶：任何登录用户可覆盖/删除他人图片 | 中 |
-| 9 | 商品编辑的云端 patch 不写 version，拉取后版本回退，冲突检测失真 | 中 |
-| 10 | 迁移文件含明文管理员密码 Admin@2026!（按你的选择：仅提醒，不改密） | 提醒 |
+## 2. 分类删除后重建同名提示重复（迁移 00011）
+- **根因**：云端 `categories.name` 有 UNIQUE 约束，而删除是软删除（is_deleted=1），已删除的"1"仍占用名字 → 重建同名 INSERT 被拒。
+- **修复**：迁移 00011 —— 删除 categories 上 name 的 UNIQUE 约束（按 pg_constraint 匹配，幂等），改为**部分唯一索引** `UNIQUE INDEX ... ON categories(name) WHERE is_deleted = 0`（仅未删除分类不可重名）。客户端查重逻辑已按 is_deleted 过滤，无需改动。
 
-## 一、客户端代码修复（src/）
+## 3. 商品大图列表放大 + 金额突出（products.tsx）
+- 卡片高度 minHeight 76 → **92**，图片 56 → **64**；
+- 右侧信息顺序改为：**单价（¥xx，18 号大字、绿色加粗）→ 总值（11 号次要）→ 库存数（16 号，状态色）**——金额最突出，库存其次。
 
-### 1. src/ctx.tsx — 防止网络错误导致误登出清空数据
-AppState 回前台 `refreshSession()` 失败时，仅当错误是会话失效类（token 过期/无效）才 `signOut()`；网络类错误（fetch/network/timeout）跳过，交给下次刷新。手动登出仍会清空本地（隐私正确）。
+## 4/6. 对话框黑暗模式白底（alert-dialog.tsx 公共组件）
+- **根因**：AlertDialogContent 依赖 NativeWind CSS 变量（bg-background 等），经 Portal/FullWindowOverlay 渲染时在部分设备上不随 dark 模式切换 → 白底。
+- **修复**：alert-dialog.tsx 的 Content/Title/Description/Cancel/Action **全部改为显式主题色**（useTheme：card 底、text 字、muted 次按钮、primary 主按钮），不依赖 CSS 变量。一次性修复：分类删除、退出登录、出/入库确认、清空确认等所有对话框的黑暗模式。
 
-### 2. src/app/(auth)/sign-in.tsx — Web 端不再保存明文密码
-原生端继续用 SecureStore（系统加密）保存；Web 端仅记住用户名，文案改为"记住用户名"，并清理已存在的遗留密码键。
+## 5. 数量减少按钮黑暗模式看不清（StepperInput.tsx + inbound.tsx）
+- StepperInput 禁用态图标颜色 `theme.hint` → **`theme.sub`**（更亮）；
+- 入库页 -5/+5 快捷按钮从写死浅色改为主题色：`-` 按钮 theme.muted/theme.sub，`+` 按钮 theme.primaryBg/theme.primary。
 
-### 3. src/lib/sync.ts — 同步队列一致性
-- 业务失败的操作（如云端商品已被删除）：出队丢弃 + 一次性错误提示（云端为准），不再无限重试。
-- 网络失败：保持入队重试（不变）。
-- upsert 防旧覆盖：冲刷 products/categories 时用"云端 updated_at 不新于本地"的条件更新，云端更新 → 视为冲突丢弃，由随后的 pull() 以云端数据校准。
-- 删除已无引用的 `useSyncCompleted` 死代码。
+## 7. "库存状态良好"看不清（home.tsx + empty-state.tsx）
+- **根因**：home 的绿色卡片背景 `#E3FCEF` 写死浅色（dark 下亮白字浅绿底）；EmptyState 标题 `#172B4D` 写死深色（dark 下深字深底）。
+- **修复**：home 卡片背景 → `theme.greenBg`、图标 → `theme.green`；EmptyState 组件整体主题化（标题 theme.text、描述 theme.sub、图标 theme.hint、边框 theme.border）——所有使用 EmptyState 的页面（含补货建议的"库存状态良好"）一并修复。
 
-### 4. src/lib/database.ts — 版本一致性
-updateProduct / softDeleteProduct / restoreProduct 的云端 patch 补上 `version` 字段（本地已 +1，云端同步写入，避免拉取后版本回退）。
+## 8. 补货建议与入库联动（database.ts）
+- 确认：补货建议页（replenishment.tsx）本身**没有**入库按钮，只有"加入待采购清单"（无需改动）；
+- **入库超阈值自动清理**：`performInbound` 入库成功后，若新库存 **> 预警阈值**，自动删除 `purchase_list` 中该商品的**待采购（pending）条目**（复用 deletePurchaseItem，在线删云端 / 离线入队，重放一致）。
 
-## 二、新增数据库迁移 supabase/migrations/00009_harden_rls_rpc_storage.sql
+## 验证
+- `tsc --noEmit` 通过；
+- 迁移 00011 幂等可重跑。
 
-（写代码文件；**应用到生产库需你执行**，见文末说明）
-
-### 5. 收紧 RLS（保留注册，但破坏性操作仅管理员）
-- products / categories：DELETE 仅 admin；INSERT/UPDATE 保持 authenticated（仓管员日常流程不受影响）
-- stock_logs：DELETE 仅 admin（防清空审计轨迹）；INSERT/UPDATE 保持 authenticated
-- inventory_sessions / inventory_items：DELETE 仅 admin；INSERT/UPDATE 保持 authenticated
-- purchase_list：维持现状（低风险表）
-
-### 6. RPC 权限与防伪
-- perform_inbound / perform_outbound：`REVOKE ALL FROM anon, public; GRANT EXECUTE TO authenticated`（修复匿名可调用）
-- 三个库存 RPC 内部强制 `p_operator_id := auth.uid()`（防伪造操作人），operator_name 以 profiles 表为准
-- 全部 SECURITY DEFINER 函数补 `SET search_path = public`（防 search_path 劫持）
-
-### 7. 存储桶策略
-- 商品图片 UPDATE：仅对象 owner 可修改
-- 商品图片 DELETE：仅 admin
-- 上传保持 authenticated
-
-## 三、需要你执行的操作（不包含在代码里）
-1. 将 00009 迁移应用到生产库（`supabase db push` 或 Dashboard → SQL Editor 执行）
-2. **尽快修改管理员默认密码**（Admin@2026! 已在仓库公开，任何拿到代码的人都能登录管理员；在用户管理界面或 Supabase 控制台修改）
-
-## 四、验证
-- `tsc --noEmit` 验证客户端 TypeScript 编译
-- SQL 迁移逐句审查（新增迁移不依赖本地数据库即可审查）
-- 不修改任何已应用的历史迁移文件（00001–00008 保持原样）
+## 需要你执行
+- **00010 迁移**（采购清单 ordered 状态，问题 1 的根因）和 **00011 迁移**（分类重名，问题 2）都需在 SQL Editor 执行。

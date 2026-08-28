@@ -66,9 +66,9 @@ function LogItem({ log }: { log: StockLog }) {
   return (
     <PressableScale onPress={() => setExpanded(!expanded)} style={{ paddingHorizontal: 16, paddingVertical: 13, backgroundColor: theme.card, opacity: isRevoked ? 0.62 : 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        {/* 胶囊标签 */}
-        <View style={{ borderRadius: 10, paddingHorizontal: 9, paddingVertical: 4, backgroundColor: isRevoked ? '#EBECF0' : (LOG_BG[log.type] ?? '#EBECF0'), minWidth: 42, alignItems: 'center' }}>
-          <Text style={{ fontSize: 12, fontWeight: '700', color: isRevoked ? theme.hint : (LOG_COLORS[log.type] ?? '#5E6C84') }}>
+        {/* 胶囊标签（"已撤回"用主题色适配黑暗模式，浅色下与原来几乎一致） */}
+        <View style={{ borderRadius: 10, paddingHorizontal: 9, paddingVertical: 4, backgroundColor: isRevoked ? theme.muted : (LOG_BG[log.type] ?? theme.muted), minWidth: 42, alignItems: 'center' }}>
+          <Text style={{ fontSize: 12, fontWeight: '700', color: isRevoked ? theme.sub : (LOG_COLORS[log.type] ?? '#5E6C84') }}>
             {isRevoked ? '已撤回' : getLogTypeLabel(log.type as LogType)}
           </Text>
         </View>

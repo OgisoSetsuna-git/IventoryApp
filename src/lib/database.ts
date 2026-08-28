@@ -333,6 +333,15 @@ export async function performInbound(
       },
     });
   }
+  // 入库后库存超过预警值：自动移除对应的待采购建议（避免重复采购）
+  if (p.warning_threshold > 0 && newStock > p.warning_threshold) {
+    const plist = await tableGet<PurchaseItem>('purchase_list');
+    for (const it of plist) {
+      if (it.product_id === productId && it.status === 'pending') {
+        await deletePurchaseItem(it.id);
+      }
+    }
+  }
   // 联网成功也拉取一次校准（并发基线可能不同）；断网则由引擎联网后冲刷
   scheduleSync(rpcResult ? 800 : 300);
   return logId;
@@ -923,8 +932,8 @@ export async function importAllData(json: string): Promise<{ categories: number;
     created_at: String(item.created_at ?? nowIso()),
   })));
 
-  // 拉取刷新本地缓存
-  await pull();
+  // 拉取刷新本地缓存（恢复写入的行时间戳是旧的，必须强制全量）
+  await pull(true);
   return { categories: categories.length, products: products.length, logs: stock_logs.length };
 }
 
@@ -1034,6 +1043,34 @@ export async function markPurchaseDone(id: string): Promise<void> {
   });
   await tablePut('purchase_list', [asRow(next)]);
   if (!done) await enqueue({ op: 'upsert', table: 'purchase_list', row_id: id, payload: { ...next } });
+}
+
+/** 标记已下单（待采购 → 在途，状态值 ordered 需先应用 00010 迁移） */
+export async function markPurchaseOrdered(id: string): Promise<void> {
+  const list = await tableGet<PurchaseItem>('purchase_list');
+  const item = list.find((x) => x.id === id);
+  if (!item) return;
+  const next: PurchaseItem = { ...item, status: 'ordered' };
+  const done = await cloudWrite(async () => {
+    const { error } = await supabase.from('purchase_list').update({ status: 'ordered' }).eq('id', id);
+    return { data: true, error };
+  });
+  await tablePut('purchase_list', [asRow(next)]);
+  if (!done) await enqueue({ op: 'upsert', table: 'purchase_list', row_id: id, payload: { ...next } });
+}
+
+/** 完成采购并入库 / 到货入库：按清单数量入库后从清单移除（离线时两者分别入队，重放顺序一致） */
+export async function purchaseInbound(
+  id: string,
+  operatorId: string,
+  operatorName: string,
+  note: string
+): Promise<void> {
+  const list = await tableGet<PurchaseItem>('purchase_list');
+  const item = list.find((x) => x.id === id);
+  if (!item) return;
+  await performInbound(item.product_id, item.suggest_qty, operatorId, operatorName, note, '采购入库');
+  await deletePurchaseItem(id);
 }
 
 /** 清空已完成条目 */
